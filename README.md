@@ -6,7 +6,7 @@ OpenWorms is a Rust implementation of Worms Armageddon replay playback. The comm
 
 The timeline fills as the recording is scanned. Each segment uses the moving team's color. Hover for the player, turn number and time. Icons mark individual kills (including drownings) and self-kills at their recorded times, spreading dense groups by at least three pixels. Hover for the turn start and totals or click the icon row to jump to the turn start. The skip buttons seek to the previous or next turn start. Drag the white handle to scrub and click the speed to cycle rates.
 
-Choose a pack in Graphics. The gear opens replay files, display settings and details. At browser startup, choose the Worms Armageddon installation or its Data folder to load Legacy. Choose Continue with Minimal to skip this step. Selecting Legacy later opens the same prompt. Use the full installation for replay browsing and custom voices, then click the speaker to enable sound. Browser replay volume is stored locally. On Windows the slider saves `audio.replay_volume` (0–100) in `User/openworms.toml`. Without it the viewer starts at the game's master volume. PLAY restores game volume and Replay restores the replay level.
+Choose a pack in Graphics. The gear opens replay files, display settings and details. At startup, drag the Worms Armageddon folder or its Data subfolder onto the Legacy dialog. Browsers with a directory picker also show a Choose game folder button. The viewer reads requested paths one at a time without indexing the installation. Choose Continue with Minimal to skip this step. Selecting Legacy later opens the same prompt. Use the full installation for custom voices, then click the speaker to enable sound. Open recordings separately or use Replay folder to list recordings directly inside a chosen directory where supported. Browser replay volume is stored locally. On Windows the slider saves `audio.replay_volume` (0–100) in `User/openworms.toml`. Without it the viewer starts at the game's master volume. PLAY restores game volume and Replay restores the replay level.
 
 On Windows, Free Camera and Classic are available. Drag the landscape with the middle mouse button, including while paused. Left-click applies a targeted weapon immediately during local play. Press **Ctrl+F** or click **Camera** to switch between Free and Classic. Click **Graphics** to cycle packs. The arrow on either button opens its list. Home, Ctrl+Home and Scroll Lock retain their usual camera controls. The cursor stays free when the weapon panel is open. The mode is saved as `display.free_camera` in `User/openworms.toml`.
 
@@ -64,7 +64,7 @@ The CLI needs no pack.
 
 Minimal is the [author example](User/Mods/Graphics/Minimal/README.md).
 The current v2 manifest replaces the former experimental v1 overlay.
-In the browser, choose a hosted pack, a local graphics folder, or an external
+In the browser, choose a hosted pack, a local pack.toml with its draw.wasm, or an external
 TOML/ZIP. The browser remembers the latest successful data-only import until the page closes.
 Select a programmable pack explicitly and confirm before its code runs. It is
 not started from the catalog, on launch, or when opening another replay.

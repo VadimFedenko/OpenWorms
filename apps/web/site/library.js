@@ -36,18 +36,49 @@ async function saved(value,key='replays') {
   });
 }
 
-async function* walk(dir, prefix='') {
-  for await (const entry of dir.values()) {
-    const path=prefix+entry.name;
-    if (entry.kind==='directory') yield* walk(entry,path+'/');
-    else yield {path, file:()=>entry.getFile()};
+// Resolve only paths requested by the replay, graphics or sound module.
+// Dropped folders expose FileSystemDirectoryEntry even without showDirectoryPicker.
+export function gameReader(root) {
+  const dataOnly=root.name.toLowerCase()==='data';
+  let tail=Promise.resolve();
+  async function read(path) {
+    const parts=path.replaceAll('\\','/').split('/');
+    if(parts.some(part=>!part || part==='.' || part==='..' || /[:\0]/.test(part)))return null;
+    const base=parts[0].toLowerCase();
+    if(base==='data'){
+      if(dataOnly)parts.shift();
+    }else if(dataOnly || base!=='user' || parts[1]?.toLowerCase()!=='speech')return null;
+    const name=parts.pop();
+    if(!name)return null;
+    let file;
+    try{
+      if(root.getDirectoryHandle){
+        let dir=root;
+        for(const part of parts)dir=await dir.getDirectoryHandle(part);
+        file=await (await dir.getFileHandle(name)).getFile();
+      }else{
+        const relative=[...parts,name].join('/');
+        const entry=await new Promise((ok,fail)=>root.getFile(relative,{create:false},ok,fail));
+        file=await new Promise((ok,fail)=>entry.file(ok,fail));
+      }
+    }catch(error){
+      if(error.name==='NotFoundError' || error.name==='TypeMismatchError')return null;
+      throw error;
+    }
+    if(file.size>32*1024*1024)throw Error(t('web.resource_size',{path}));
+    return new Uint8Array(await file.arrayBuffer());
   }
+  return path=>{
+    const result=tail.then(()=>read(path));
+    tail=result.catch(()=>{});
+    return result;
+  };
 }
 
 export function library(load,decode,report,onFolderChange) {
   const el=id=>document.getElementById(id);
   const list=el('library'), rows=el('rows');
-  let loaded=false, generation=0, items=[], files=new Map(), first=-1, pending=[], busy=0;
+  let readGame=async()=>null, loaded=false, items=[], first=-1, pending=[], busy=0;
   const height=44;
   function pump() {
     while (busy<4 && pending.length) {
@@ -84,23 +115,7 @@ export function library(load,decode,report,onFolderChange) {
     });
     pump();
   }
-  async function use(source,game=false) {
-    const id=++generation;
-    const next=new Map(),replays=[];
-    for await(const entry of source){
-      if(id!==generation)return false;
-      const key=entry.path.toLowerCase();
-      if(key.endsWith('.wagame'))replays.push(entry);
-      if(key.startsWith('data/')||key.startsWith('user/')){
-        if(!next.has(key)||entry.path<next.get(key).path)next.set(key,entry);
-      }
-    }
-    if(id!==generation)return false;
-    const current=()=>id===generation;
-    const hasArtwork=['gfx0.dir', 'gfx1.dir', 'gfx.dir'].some(name=>next.has('data/gfx/'+name));
-    if(game && !hasArtwork) throw Error(t('web.game_missing'));
-    if(!await onFolderChange(path=>read(next,path),hasArtwork,current,game) || !current()) return false;
-    files=next;
+  function showReplays(replays) {
     items=replays.sort((a,b)=>a.path.localeCompare(b.path));
     loaded=true; updateCount();
     list.hidden=!items.length;
@@ -109,31 +124,25 @@ export function library(load,decode,report,onFolderChange) {
     return true;
   }
   const setup=el('gameSetup'), status=el('gameStatus'), choose=el('gameChoose');
-  const reopen=el('gameReopen'), skip=el('gameSkip'), picker=el('gameFiles');
+  const reopen=el('gameReopen'), skip=el('gameSkip');
+  const nativePicker=typeof window.showDirectoryPicker==='function';
+  choose.hidden=!nativePicker;
   let previous;
   if(window.showDirectoryPicker) saved(undefined,'game').then(handle=>{
     previous=handle;
     reopen.hidden=!handle;
   }).catch(()=>{});
-  async function* gameEntries(handle) {
-    if(handle.name.toLowerCase()==='data'){
-      yield* walk(handle,'Data/');
-      return;
-    }
-    // The installation may also contain large unrelated projects and build trees.
-    for await(const entry of handle.values()){
-      if(entry.kind==='directory' && /^(data|user)$/i.test(entry.name))
-        yield* walk(entry,entry.name+'/');
-    }
-  }
-  async function connectGame(handle,entries,restore=false){
+  async function connectGame(handle,restore=false){
+    if(skip.disabled)return;
     choose.disabled=reopen.disabled=skip.disabled=true;
     status.textContent=t('web.game_reading');
     try{
       if(restore && await handle.requestPermission({mode:'read'})!=='granted')
         throw Error(t('web.folder_permission'));
-      if(!await use(handle ? gameEntries(handle) : entries,true)) return;
-      if(handle){
+      const read=gameReader(handle);
+      if(!await onFolderChange(read))return;
+      readGame=read;
+      if(handle.getDirectoryHandle){
         previous=handle;
         reopen.hidden=false;
         saved(handle,'game').catch(()=>{});
@@ -146,58 +155,54 @@ export function library(load,decode,report,onFolderChange) {
     }
   }
   choose.onclick=async()=>{
-    if(!window.showDirectoryPicker){picker.click();return;}
     try{await connectGame(await showDirectoryPicker({mode:'read'}));}
     catch(error){if(error.name!=='AbortError')status.textContent=detail(error);}
   };
-  picker.onchange=()=>{
-    const entries=Array.from(picker.files,file=>({
-      path:/^data\//i.test(file.webkitRelativePath) ? file.webkitRelativePath :
-        file.webkitRelativePath.split('/').slice(1).join('/'),
-      file:async()=>file
-    }));
-    picker.value='';
-    if(entries.length)connectGame(null,entries);
+  setup.ondragover=event=>{event.preventDefault();event.dataTransfer.dropEffect='copy';};
+  setup.ondrop=async event=>{
+    event.preventDefault();
+    event.stopPropagation();
+    if(skip.disabled)return;
+    try{
+      const item=event.dataTransfer.items[0];
+      const entry=item?.webkitGetAsEntry?.();
+      const handle=entry?.isDirectory ? entry : await item?.getAsFileSystemHandle?.();
+      if(!handle || !(handle.isDirectory || handle.kind==='directory'))throw Error(t('web.game_missing'));
+      await connectGame(handle);
+    }catch(error){status.textContent=detail(error);}
   };
-  reopen.onclick=()=>connectGame(previous,null,true);
+  reopen.onclick=()=>connectGame(previous,true);
   skip.onclick=()=>setup.close();
   setup.oncancel=event=>{if(skip.disabled)event.preventDefault();};
   list.onscroll=display;
-  el('directory').onchange=e=>{
-    const entries=Array.from(e.target.files,f=>({path:f.webkitRelativePath.split('/').slice(1).join('/'),file:async()=>f}));
-    if(entries.length) use(entries).catch(report);
-    e.target.value='';
-  };
+  // Listing recordings is a separate, explicit action. Never descend into subfolders.
+  async function listReplays(handle){
+    const replays=[];
+    for await(const entry of handle.values()){
+      if(entry.kind==='file' && /\.wagame$/i.test(entry.name))
+        replays.push({path:entry.name,file:()=>entry.getFile()});
+    }
+    showReplays(replays);
+  }
+  el('folder').hidden=!nativePicker;
   el('folder').onclick=async()=>{
-    if(!window.showDirectoryPicker){el('directory').click();return;}
     try{
       const handle=await showDirectoryPicker({mode:'read'});
-      if(await use(walk(handle))){
-        saved(handle).catch(()=>{});
-        el('reopen').hidden=false;
-      }
+      await listReplays(handle);
+      saved(handle).catch(()=>{});
+      el('reopen').hidden=false;
     }catch(e){if(e.name!=='AbortError')report(e);}
   };
-  el('fallback').onclick=()=>el('directory').click();
   el('reopen').onclick=async()=>{
     try{
       const handle=await saved();
       if(!handle || await handle.requestPermission({mode:'read'})!=='granted') throw Error(t('web.folder_permission'));
-      await use(walk(handle));
+      await listReplays(handle);
     }catch(e){report(e);}
   };
-  if(window.showDirectoryPicker)saved().then(h=>el('reopen').hidden=!h).catch(()=>{});
-  async function read(entries,path){
-    const key=path.replaceAll('\\','/').toLowerCase();
-    if(!(key.startsWith('data/') || key.startsWith('user/speech/')) || key.split('/').some(s=>!s||s==='.'||s==='..'||s.includes(':')))return null;
-    const entry=entries.get(key);
-    if(!entry)return null;
-    const file=await entry.file();
-    if(file.size>32*1024*1024)throw Error(t('web.resource_size',{path}));
-    return new Uint8Array(await file.arrayBuffer());
-  }
+  if(nativePicker)saved().then(h=>el('reopen').hidden=!h).catch(()=>{});
   function updateCount(){
-    if (loaded) el('folderCount').textContent = t('web.folder_count',{replays:items.length,files:files.size});
+    if (loaded) el('folderCount').textContent = t('web.folder_count',{replays:items.length});
   }
   return {
     promptGame(minimal){
@@ -205,7 +210,7 @@ export function library(load,decode,report,onFolderChange) {
       skip.textContent=t(minimal?'web.game_skip':'web.game_cancel');
       setup.showModal();
     },
-    resource: path=>read(files,path),
+    resource: path=>readGame(path),
     relabel() {
       updateCount();
       for (const item of items) item.info = undefined;

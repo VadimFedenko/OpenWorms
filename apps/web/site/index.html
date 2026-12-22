@@ -31,12 +31,12 @@
 <div class="library-tools">
 <button id="open" data-text="web.open">Open replay</button><button id="demo" data-text="web.demo">Demo</button><button id="step" data-text="web.step">Step</button>
 <input id="file" type="file" accept=".WAgame" hidden>
-<button id="folder" data-text="web.folder">Folder</button>
-<span id="folderCount" data-text="web.folder_prompt">Select a replay folder or a game installation</span>
+<button id="folder" data-text="web.folder">Replay folder</button>
+<span id="folderCount" data-text="web.folder_prompt">Open a replay file or select a replay folder</span>
 <button id="reopen" hidden data-text="web.reconnect">Reconnect</button>
 <button id="gpu" disabled>WebGPU</button><button id="manifest" data-text="web.import_graphics">Graphics file or ZIP</button><span id="packNotice" role="status"></span>
 <input id="packFile" type="file" hidden accept=".toml,.zip">
-<button id="packFolderButton" data-text="web.graphics_folder">Graphics folder</button><input id="packFolder" type="file" webkitdirectory multiple hidden>
+<button id="packFolderButton" data-text="web.graphics_folder">Pack files</button><input id="packFolder" type="file" accept=".toml,.wasm" multiple hidden>
 <button id="off" hidden data-text="web.stop_program">Disable graphics program</button><output id="programState" role="status"></output>
 <dialog id="programConsent" aria-labelledby="programConsentTitle" aria-describedby="programConsentMessage">
   <h2 id="programConsentTitle" data-text="web.consent_title">Run graphics code?</h2>
@@ -55,8 +55,7 @@
 <label><span data-text="web.seek_step">Seek step (frames)</span> <input id="seekStep" type="number" min="1" max="10000" value="250"></label>
 <output id="preferenceStatus" role="status"></output>
 </div>
-<button id="fallback" data-text="web.import_folder">Import folder</button>
-<input id="directory" type="file" webkitdirectory multiple hidden></div>
+<button id="gameFolder" data-text="web.game_title">Use Legacy graphics</button></div>
 <div id="library" hidden><div id="rows"></div></div>
 <p data-text="web.replay_instructions">Drop a .WAgame file here. Files stay on this device.</p>
 <p data-text="web.sound_instructions">Choose your game folder and enable match effects and voices with the speaker. Music is not played.</p>
@@ -76,12 +75,12 @@
 </main>
 <dialog id="gameSetup" aria-labelledby="gameTitle" aria-describedby="gameHint">
   <h2 id="gameTitle" data-text="web.game_title">Use Legacy graphics</h2>
-  <p id="gameHint" data-text="web.game_hint">Choose your Worms Armageddon folder or its Data folder. Game files stay on this device.</p>
+  <p id="gameHint" data-text="web.game_hint">Drag the folder from your file manager. Only requested game files are read, one at a time, on this device.</p>
+  <div id="gameDrop" data-text="web.game_drop">Drop Worms Armageddon or Data here</div>
   <p id="gameStatus" role="status"></p>
   <button id="gameReopen" hidden data-text="web.game_reopen">Use previous game folder</button>
   <button id="gameChoose" autofocus data-text="web.game_choose">Choose game folder</button>
   <button id="gameSkip" data-text="web.game_skip">Continue with Minimal</button>
-  <input id="gameFiles" type="file" webkitdirectory multiple hidden>
 </dialog>
 <noscript><p>This replay viewer requires JavaScript.</p></noscript>
 <script defer src="./language-defaults.js"></script>

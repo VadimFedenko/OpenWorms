@@ -297,7 +297,9 @@ document.onvisibilitychange = () => { last = 0; sound.visibility(); };
 document.ondragover = e => e.preventDefault();
 document.ondrop = e => {
   e.preventDefault();
-  if (e.dataTransfer.files.length) load(e.dataTransfer.files[0]);
+  if (byId('gameSetup').open) return;
+  const file = e.dataTransfer.files[0];
+  if (file && /\.wagame$/i.test(file.name)) load(file);
 };
 let chatDrag;
 function canvasY(e) {
@@ -365,22 +367,16 @@ function resetGraphicsChoice() {
   graphicsMenu.value = activeChoice;
   configureGraphics('', noGraphics());
 }
-const browserLibrary = library(load,header_info,report,async (read, hasArtwork, isCurrent, game) => {
+const browserLibrary = library(load,header_info,report,async read => {
   if (programs?.overrides()) throw Error(t("web.stop_program_first"));
-  if (viewer && !loadingReplay) {
-    // Replace the *same* pack against the selected files, not its old artwork.
-    // An automatic Minimal fallback can return to Legacy when artwork appears.
-    const useLegacy = (!preferredChoice || preferredChoice === 'legacy') && hasArtwork &&
-      (!activeChoice || activeChoice === 'minimal') && loadedCatalog?.packs.some(pack => pack.id === 'legacy');
-    const choice = game || useLegacy ? 'legacy' : activeChoice;
-    if (choice && !await selectGraphics(choice, game, {read, isCurrent, hasArtwork})) return false;
-  }
-  if (!isCurrent()) return false;
-  originalGraphics = hasArtwork;
-  cachedSource = cachedSource === read ? resource : undefined;
+  if (!viewer || loadingReplay) throw Error(t('web.open_first'));
+  if (!await selectGraphics('legacy', true, {read, hasArtwork:true})) return false;
+  originalGraphics = true;
+  cachedSource = resource;
   sound.stop();
   return true;
 });
+byId('gameFolder').onclick=()=>browserLibrary.promptGame(activeChoice === 'minimal');
 const {resource} = browserLibrary;
 const sound = matchSound(byId('sound'),byId('volume'),()=>viewer,resource,report);
 async function readCatalog() {
@@ -569,15 +565,11 @@ byId('packFolderButton').onclick=()=>byId('packFolder').click();
 byId('packFolder').onchange=e=>{
   const files=Array.from(e.target.files);
   e.target.value='';
-  if (!files.length) return;
-  const manifest=files.find(file=>/^[^/]+\/pack\.toml$/i.test(file.webkitRelativePath));
-  if (manifest) {
-    const sibling = manifest.webkitRelativePath.replace(/pack\.toml$/i, 'draw.wasm').toLowerCase();
-    const modules = files.filter(file => file.webkitRelativePath.toLowerCase() === sibling);
-    if (modules.length > 1) { report(t("web.graphics_module_duplicate")); return; }
-    importGraphics(manifest, manifest.webkitRelativePath, modules[0]);
-  }
-  else report(t("web.graphics_manifest_folder"));
+  const manifests=files.filter(file=>/^pack\.toml$/i.test(file.name));
+  const modules=files.filter(file=>/^draw\.wasm$/i.test(file.name));
+  if (modules.length>1) return report(t("web.graphics_module_duplicate"));
+  if (manifests.length!==1) return report(t("web.graphics_manifest_folder"));
+  importGraphics(manifests[0], manifests[0].name, modules[0]);
 };
 export async function start() {
   ready = init().then(wasm => { memory = wasm.memory; });
