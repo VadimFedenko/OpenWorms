@@ -1,0 +1,89 @@
+# OpenWorms settings. Restart the app after editing.
+# Omit any setting to use its default. Paths are relative to the User folder
+# unless they are absolute. Use single quotes for Windows paths with backslashes.
+# Command-line options override this file for the current launch.
+
+[interface]
+# Name of a UTF-8 .lang file in User/Languages, without the extension.
+# Missing strings use English.
+language = "english"
+
+[resources]
+# Optional W:A folder for original graphics, sound, and maps referenced by name.
+# Replays with an embedded map do not need this folder.
+# Empty: look beside this executable, otherwise ask once for the folder.
+# A path: use that folder only. false: don't look for a folder or ask again.
+game_folder = ""
+
+# Stock geometry and old terrain indices are built in.
+
+# Optional folder with local graphics and sound overrides.
+# overrides = "overrides"
+
+[display]
+# Prefer Legacy when original artwork is available; otherwise use Minimal.
+# Selecting a data-only pack remembers its ID or path. An empty ID disables graphics.
+graphics = "legacy"
+
+# Optional graphics resource folder.
+# pack = "graphics/MyPack"
+
+# Leave unset to match the display refresh rate. Use 0 for no limit.
+# fps = 60
+
+# Smooth movement between simulation frames.
+interpolation = true
+
+# Free cursor with middle mouse dragging. Ctrl+F toggles this in the viewer.
+free_camera = true
+
+# Override background scenery. Omit this setting to use the graphics pack default.
+# background = false
+
+# Starting window size in pixels.
+window_width = 1280
+window_height = 820
+
+hud = true                 # Show the in-game HUD.
+chat = false               # Open the replay chat panel.
+# inventory = true         # Force the weapon panel on or off. Unset: pack default.
+# "full" shows team, worm and HP; "health_and_name" hides the team.
+# "health" shows HP only; "hidden" shows nothing. The old "name" means "health_and_name".
+worm_info = "full"
+worm_info_opaque = true    # Draw worm labels fully opaque.
+team_status_autohide = false # Hide inactive team bars automatically.
+round_clock = true         # Show the countdown to sudden death.
+extra_info = true          # Show extra replay information, such as crate contents.
+
+[audio]
+enabled = true
+volume = 100               # Master volume, 0 to 100.
+# replay_volume = 100        # Replay viewer only, 0 to 100. Omit to start at master volume.
+music_volume = 50          # Music volume, 0 to 100.
+
+# Optional folder of WAV files. Missing effects use the original sound bank.
+# sound_pack = "Mods/Sound/Modern"
+
+# A voice bank name or a folder of WAV files. Use ./ for a relative folder.
+# speech = "English"
+# speech = "./Mods/Sound/Voices"
+
+[replay]
+# The Open dialog starts in the W:A installation's User/Games folder.
+# Opening a replay elsewhere remembers its folder. Remove this key to use the default.
+# folder = 'D:\Replays'
+
+# "auto" selects a historical RubberWorm profile from the recording.
+# On an opening checksum mismatch it also tries stock rules and switches
+# only if they match the recorded checksum. The setting itself stays unchanged.
+# "off" disables emulation of the old external module only. Built-in W:A
+# extended scheme rules stay active.
+legacy_rubberworm = "auto"
+
+# Number of replay frames to jump with the forward/back keyboard shortcuts.
+seek_step_frames = 250
+
+[capture]
+# Optional export folders. When unset, use User/Capture and User/SavedLevels/Capture.
+# screenshots = "screenshots"
+# maps = "maps"

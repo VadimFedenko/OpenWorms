@@ -1,0 +1,12 @@
+[package]
+name = "ow-formats"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ow-types.workspace = true
+base64 = "0.22"
+flate2 = "1"
+png = "0.18"
+serde_json = "1"

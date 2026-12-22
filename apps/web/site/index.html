@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title data-text="web.title">OpenWorms · Replay viewer</title>
+<link rel="stylesheet" href="./viewer.css">
+<main>
+<section aria-label="Replay" data-aria="web.replay_region">
+<div class="stage"><canvas width="960" height="540" aria-label="Replay frame" data-aria="web.replay_frame"></canvas></div>
+<div class="timeline">
+<div id="segments"></div>
+<input type="range" min="0" max="1" value="0" id="seek" aria-label="Replay position" data-aria="web.seek">
+<div id="events"></div>
+</div>
+<div class="controls">
+<button id="previous" title="Previous turn" aria-label="Previous turn" data-title="toolbar.previous_turn" data-aria="toolbar.previous_turn"><svg viewBox="0 0 20 20"><path d="M3 4h2v12H3zm14 0L7 10l10 6z"/></svg></button>
+<button id="play" aria-label="Play" title="Play" data-title="toolbar.play" data-aria="toolbar.play"><svg viewBox="0 0 20 20"><path d="M6 3v14l11-7z"/></svg></button>
+<button id="turn" title="Next turn" aria-label="Next turn" data-title="toolbar.next_turn" data-aria="toolbar.next_turn"><svg viewBox="0 0 20 20"><path d="M15 4h2v12h-2zM3 4l10 6-10 6z"/></svg></button>
+<div class="time"><output id="position">00:00</output> / <output id="length">—</output></div>
+<button id="sound" title="Enable match sound from your game folder" aria-label="Enable match sound" data-title="web.sound_enable" data-aria="web.sound_enable"><svg viewBox="0 0 20 20"><path d="M1 7h4l5-4v14l-5-4H1z"/><path class="waves" fill="none" stroke="currentColor" stroke-width="1.5" d="M13 6q4 4 0 8m2-11q7 7 0 14"/><path class="silent" stroke="currentColor" stroke-width="1.7" d="M13 7l6 6m0-6l-6 6"/></svg></button>
+<input id="volume" type="range" min="0" max="100" value="100" aria-label="Replay volume" data-aria="toolbar.volume">
+<button id="speed" title="Playback speed" data-title="web.speed" data-aria="web.speed">1×</button>
+<button id="take" title="Take over this match" data-title="web.take_over" data-aria="web.take_over"><svg viewBox="0 0 24 20"><path fill-rule="evenodd" d="M6 3h12q4 0 5 11 0 6-6 0H7q-6 6-6 0Q2 3 6 3m0 3v2H4v2h2v2h2v-2h2V8H8V6zm9 1a1.2 1.2 0 1 0 .1 0m3 3a1.2 1.2 0 1 0 .1 0"/></svg><span data-text="toolbar.take_over">PLAY</span></button>
+<label class="pack"><span data-text="web.graphics_label">Graphics:</span><select id="graphicsCatalog" aria-label="Graphics pack" data-aria="web.graphics_pack"><option value="" disabled data-text="web.choose_graphics">Choose graphics</option></select></label>
+<button id="gear" title="Settings" aria-label="Settings" data-title="toolbar.settings" data-aria="toolbar.settings" aria-expanded="false" aria-controls="settings"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10 1h4l.7 3 2 .8 2.8-1.5 2.2 3.2-1.9 2.2.6 2 2.6 1.2-.7 3.8-3 .2-1.3 1.7.6 3-3.6 1.7-1.8-2.2h-2.4L9 22.3l-3.6-1.7.6-3-1.3-1.7-3-.2-.7-3.8 2.6-1.2.6-2-1.9-2.2 2.2-3.2 2.8 1.5 2-.8zM12 8a4 4 0 1 0 .01 0"/></svg></button>
+</div></section>
+<aside id="settings" hidden aria-label="Replay settings" data-aria="web.settings_region">
+<header><strong id="name"></strong><span id="style"></span><output id="state" role="status" data-text="web.loading">Loading…</output></header>
+<p id="stats"></p>
+<div class="library-tools">
+<button id="open" data-text="web.open">Open replay</button><button id="demo" data-text="web.demo">Demo</button><button id="step" data-text="web.step">Step</button>
+<input id="file" type="file" accept=".WAgame" hidden>
+<button id="folder" data-text="web.folder">Folder</button>
+<span id="folderCount" data-text="web.folder_prompt">Select a replay folder or a game installation</span>
+<button id="reopen" hidden data-text="web.reconnect">Reconnect</button>
+<button id="gpu" disabled>WebGPU</button><button id="manifest" data-text="web.import_graphics">Graphics file or ZIP</button><span id="packNotice" role="status"></span>
+<input id="packFile" type="file" hidden accept=".toml,.zip">
+<button id="packFolderButton" data-text="web.graphics_folder">Graphics folder</button><input id="packFolder" type="file" webkitdirectory multiple hidden>
+<button id="off" hidden data-text="web.stop_program">Disable graphics program</button><output id="programState" role="status"></output>
+<dialog id="programConsent" aria-labelledby="programConsentTitle" aria-describedby="programConsentMessage">
+  <h2 id="programConsentTitle" data-text="web.consent_title">Run graphics code?</h2>
+  <p id="programConsentName"></p>
+  <p id="programConsentMessage" data-text="web.consent_message">This pack contains code for drawing graphics. Run it in the restricted renderer only if you trust this pack.</p>
+  <button id="programConsentCancel" type="button" autofocus data-text="web.consent_cancel">Keep current graphics</button>
+  <button id="programConsentRun" type="button" data-text="web.consent_run">Run graphics code</button>
+</dialog>
+<div class="preferences">
+<button id="localeImport" data-text="web.import_language">Import language</button>
+<input id="localeFile" type="file" accept=".lang" hidden>
+<button id="localeReset" data-text="web.default_language">Default language</button>
+<button id="bindingsImport" data-text="web.import_bindings">Import controls</button>
+<input id="bindingsFile" type="file" accept=".cfg" hidden>
+<button id="bindingsReset" data-text="web.default_bindings">Default controls</button>
+<label><span data-text="web.seek_step">Seek step (frames)</span> <input id="seekStep" type="number" min="1" max="10000" value="250"></label>
+<output id="preferenceStatus" role="status"></output>
+</div>
+<button id="fallback" data-text="web.import_folder">Import folder</button>
+<input id="directory" type="file" webkitdirectory multiple hidden></div>
+<div id="library" hidden><div id="rows"></div></div>
+<p data-text="web.replay_instructions">Drop a .WAgame file here. Files stay on this device.</p>
+<p data-text="web.sound_instructions">Choose your game folder and enable match effects and voices with the speaker. Music is not played.</p>
+<p data-text="web.local_instructions">PLAY lets you control the teams locally. Replay returns to the recording.</p>
+<p data-text="web.browser_shortcuts">Browser and system shortcuts may take priority.</p>
+<ul id="bindingHints"></ul>
+</aside>
+<section id="touchControls" hidden data-aria="web.touch.title" aria-label="Touch controls">
+<div id="touchMain"></div>
+<details><summary data-text="web.touch.more">More actions</summary>
+<div id="touchMore"></div>
+<div data-text="web.touch.weapons">Weapon groups</div><div id="touchWeapons"></div>
+<div data-text="web.touch.fuse">Fuse or herd size</div><div id="touchFuse"></div>
+</details>
+</section>
+<div class="notices"><p id="warning" role="status" hidden></p><p id="error" role="alert"></p></div>
+</main>
+<noscript><p>This replay viewer requires JavaScript.</p></noscript>
+<script defer src="./language-defaults.js"></script>
+<template id="bootstrapFallback">The replay viewer could not start. Reload the page to try again.</template>
+<script defer src="./bootstrap.js" onerror="document.getElementById('error').textContent=document.getElementById('bootstrapFallback').content.textContent;document.getElementById('state').hidden=true"></script>
+</html>

@@ -1,0 +1,10 @@
+[package]
+name = "ow-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ow-themes.workspace = true
+wgpu = "26"
+bytemuck = "1"

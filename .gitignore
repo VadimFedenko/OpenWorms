@@ -1,0 +1,11 @@
+/target/
+
+/dist/
+
+# Local settings and recordings; factory defaults live with the apps.
+/User/openworms.toml
+/User/controls.cfg
+/User/Languages/english.lang
+/User/Games/
+/User/SavedLevels/
+/User/Capture/

@@ -1,0 +1,125 @@
+# Start here to make a pack without W:A artwork. Copy this folder, then change
+# id (a unique lowercase a-z, 0-9 or hyphen string) and name (shown in the viewer).
+# Try changing terrain below to 0x4080ea, then select your copy to see blue land.
+version = 2
+id = "minimal"
+name = "Minimal"
+background = true
+# Terrain is painted first. These world layers are drawn left to right, then the HUD.
+# Reorder or omit listed layers to change what you see, not how the match plays.
+world = ["ropes", "shapes", "cues", "placement", "aim", "targets"]
+
+# Colours are 0xRRGGBB. "surface" is the waterline; "submerged" is land under water.
+[colours]
+empty = 0x000000
+sky = 0x404040
+surface = 0x5086b4
+water = 0x183a56
+terrain = 0x929292
+submerged = 0x606f79
+
+# Object silhouettes use the colours below. Radius is only for objects without a
+# hit mask; changing it does not resize a worm or its collision shape.
+[shapes]
+default_colour = 0xffffff
+default_radius = 2
+team_colours = [0xff6868, 0x708fff, 0x75ed75, 0xffe66b, 0xd887ff, 0x65e5e5]
+unknown_team = 0xe0e0e0
+
+# An optional binding overrides the defaults for one existing kind of object.
+# Team colour wins over phase, active_colour and colour; hidden hides the drawing.
+[shapes.bindings.worm]
+team_colour = true
+mark_active = 0xffffff
+
+[shapes.bindings.background_cloud]
+hidden = true
+
+[shapes.bindings.mine]
+colour = 0xb9c85d
+active_colour = 0xff5050
+
+[shapes.bindings.oil_drum]
+colour = 0xe87548
+
+[shapes.bindings.gas_canister]
+colour = 0xe87548
+
+[shapes.bindings.supply_crate]
+colour = 0xf3b84e
+phase = { 2 = 0x75ed75, 4 = 0x65e5e5 }
+
+[shapes.bindings.poison_gas_cloud]
+colour = 0x9aca55
+radius = 4
+
+[shapes.bindings.dragon_ball]
+colour = 0xffa040
+
+[shapes.bindings.flamelet]
+colour = 0xffa040
+
+[shapes.bindings.gravestone]
+colour = 0xb0b0b0
+
+[shapes.bindings.air_strike_run]
+radius = 8
+
+# Visual cues only. "ticks" is the time a cue is drawn, and "ink" is its colour.
+# Increasing the explosion ring size does not increase damage or the crater.
+[effects.particles]
+smoke = 0xa2abb5
+ember = 0xff9240
+
+[effects.explosion]
+ticks = 20
+ink = 0xffba70
+max_size = 200
+max_radius = 1200
+
+[effects.impact]
+ticks = 6
+ink = 0xffffff
+length = 3
+
+[effects.strike]
+ticks = 6
+ink = 0xffffff
+length = 3
+
+[effects.land_arrow]
+ticks = 42
+ink = 0xffffff
+length = 8
+head = 4
+
+# min_size hides the text panel below either dimension; large_at doubles its scale
+# when both dimensions are reached. Change the colours or widths, or omit this
+# whole table for no text HUD. The layout and widgets themselves are built in.
+[hud]
+min_size = [144, 95]
+large_at = [900, 480]
+margin = 8
+timer_width = 82
+wind_width = 112
+compact_width = 420
+standings_cap = 135
+foreground = 0xffffff
+muted = 0xb0b0b0
+urgent = 0xff6868
+wind_left = 0xff6868
+wind_right = 0x708fff
+team_colours = [0xff6868, 0x708fff, 0x75ed75, 0xffe66b, 0xd887ff, 0x65e5e5]
+unassigned_colour = 0xe0e0e0
+anonymous_colour = 0xffff00
+
+# Optional match overlay styling. Icon size is in logical pixels (16 to 32).
+[hud.overlay]
+panel = 0x10141b
+edge = 0x687782
+alert = 0xff5050
+utility = 0x7dcffe
+super_weapon = 0xffce73
+laser_center = 0xffeeee
+laser = 0xff4040
+icon_size = 28

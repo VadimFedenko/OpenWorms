@@ -1,0 +1,28 @@
+[workspace]
+members = ["packages/*", "apps/*"]
+resolver = "3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[workspace.package]
+version = "0.5.0"
+license = "0BSD"
+edition = "2024"
+
+[workspace.dependencies]
+ow-types = { path = "packages/ow-types" }
+ow-math = { path = "packages/ow-math" }
+ow-sim = { path = "packages/ow-sim" }
+ow-formats = { path = "packages/ow-formats" }
+ow-setup = { path = "packages/ow-setup" }
+ow-scene = { path = "packages/ow-scene" }
+ow-themes = { path = "packages/ow-themes" }
+ow-audio = { path = "packages/ow-audio" }
+ow-playback = { path = "packages/ow-playback" }
+ow-input = { path = "packages/ow-input" }
+ow-controls = { path = "packages/ow-controls" }
+ow-viewer = { path = "packages/ow-viewer" }
+ow-render = { path = "packages/ow-render" }
+ow-bindings = { path = "packages/ow-bindings" }

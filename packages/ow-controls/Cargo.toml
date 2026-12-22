@@ -1,0 +1,13 @@
+[package]
+name = "ow-controls"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ow-types.workspace = true
+ow-sim.workspace = true
+
+[dev-dependencies]
+ow-input.workspace = true
+ow-setup.workspace = true

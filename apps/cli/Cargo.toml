@@ -1,0 +1,10 @@
+[package]
+name = "openworms-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ow-playback.workspace = true
+ow-setup.workspace = true
+ow-formats.workspace = true

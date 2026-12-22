@@ -1,0 +1,15 @@
+[package]
+name = "openworms-step-probe"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# An isolated CI artifact, not part of the application workspace.
+[workspace]
+
+[lib]
+path = "sim_step.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+ow-sim = { path = "../../packages/ow-sim" }

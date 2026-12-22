@@ -1,0 +1,21 @@
+[package]
+name = "openworms-graphics-admission"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+wasmparser = { version = "=0.245.1", default-features = false, features = ["std", "validate", "features", "prefer-btree-collections", "simd"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.130"
+
+[profile.release]
+opt-level = "z"
+lto = true
+panic = "abort"
+
+[workspace]

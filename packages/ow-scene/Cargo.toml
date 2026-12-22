@@ -1,0 +1,8 @@
+[package]
+name = "ow-scene"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[dependencies]
+ow-types.workspace = true
+ow-sim.workspace = true

@@ -1,0 +1,3840 @@
+# This pack draws indexed artwork from the player's W:A installation. To make
+# your own variant, copy this folder and change id and name. No W:A art is bundled.
+version = 2
+id = "legacy"
+name = "Legacy"
+# These set the pack's presentation preferences, not physics or inventory contents.
+interpolation = true
+inventory = false
+# Draw order, back to front. Keep indexed_terrain first; use each layer at most once.
+# For example, remove front_water to keep the near water layer off the foreground.
+layers = ["indexed_terrain", "effects", "ropes", "bodies", "markers", "front_water"]
+
+# These colours belong to this pack's fallback terrain, not the normal W:A art
+# palette. They do not make Legacy usable without its required artwork.
+[fallback_palette]
+empty = 0x000000
+sky = 0x404040
+surface = 0x5086b4
+water = 0x183a56
+terrain = 0x929292
+submerged = 0x606f79
+
+# Data/... paths start at the selected W:A folder, not this pack folder. Sprite
+# archives are searched in order: the first successfully decoded match wins.
+[artwork]
+graphics_archives = ["Data/Gfx/Gfx1.dir","Data/Gfx/Gfx0.dir","Data/Gfx/Gfx.dir"]
+# Artwork stamped into the ground uses this archive, not preview or flight graphics.
+terrain_stamp_archive = "Data/Gfx/Gfx.dir"
+font_extension = "Data/Gfx/FontExt/std2.fex"
+standard_water = "Data/Gfx/Water.dir"
+border_archive = "Data/Gfx/Gfx0.dir"
+border_image = "colours.img"
+
+# These are original archive record names for the existing HUD widgets. Font
+# arrays follow team colour order; slide_ms sets the panel animation time.
+[hud]
+palette_image = "colours.img"
+phone = "phone.spr"
+plain_font = "stdwht1.fnt"
+edge_font = "stdwht2.fnt"
+team_fonts = ["stdred1.fnt", "stdblu1.fnt", "stdgrn1.fnt", "stdyel1.fnt", "stdppl1.fnt", "stdcyn1.fnt"]
+team_headers = ["medred1.fnt", "medblu1.fnt", "medgrn1.fnt", "medyel1.fnt", "medppl1.fnt", "medcyn1.fnt"]
+seconds_fonts = ["lnumwht2.fnt", "lnumwht1.fnt", "lnumred1.fnt"]
+wind = ["windl.img", "windr.img"]
+slide_ms = 160
+fallback_teams = [0xff8080, 0x8080ff, 0x80ff80, 0xffff80, 0xff80ff, 0x80ffff]
+
+[hud.colours]
+plain = 0xfcfefc
+edge = 0x9c9d9c
+urgent = 0xfc0000
+anonymous = 0xffff00
+dim = 0x909090
+warning = 0xd98080
+inventory = 0x361d1c
+wind = [0xff6969, 0x7094ff]
+
+# Primitive silhouettes/colours used when applicable sprite art is unavailable.
+# Changing these does not recolour sprites that were found.
+[fallback_shapes]
+default_colour = 0xffffff
+default_radius = 2
+team_colours = [0xff6868, 0x708fff, 0x75ed75, 0xffe66b, 0xd887ff, 0x65e5e5]
+unknown_team = 0xe0e0e0
+
+[fallback_shapes.bindings.worm]
+team_colour = true
+mark_active = 0xffffff
+
+[fallback_shapes.bindings.background_cloud]
+hidden = true
+
+[fallback_shapes.bindings.mine]
+colour = 0xb9c85d
+active_colour = 0xff5050
+
+[fallback_shapes.bindings.oil_drum]
+colour = 0xe87548
+
+[fallback_shapes.bindings.gas_canister]
+colour = 0xe87548
+
+[fallback_shapes.bindings.supply_crate]
+colour = 0xf3b84e
+phase = { 2 = 0x75ed75, 4 = 0x65e5e5 }
+
+[fallback_shapes.bindings.poison_gas_cloud]
+colour = 0x9aca55
+radius = 4
+
+[fallback_shapes.bindings.dragon_ball]
+colour = 0xffa040
+
+[fallback_shapes.bindings.flamelet]
+colour = 0xffa040
+
+[fallback_shapes.bindings.gravestone]
+colour = 0xb0b0b0
+
+[fallback_shapes.bindings.air_strike_run]
+radius = 8
+
+# Fallback effect colours and lifetimes are visual only ("ticks" counts game ticks).
+[fallback_effects.explosion]
+ticks = 20
+ink = 0xffba70
+max_size = 200
+max_radius = 1200
+
+[fallback_effects.impact]
+ticks = 6
+ink = 0xffffff
+length = 3
+
+[fallback_effects.strike]
+ticks = 6
+ink = 0xffffff
+length = 3
+
+[fallback_effects.land_arrow]
+ticks = 42
+ink = 0xffffff
+length = 8
+head = 4
+
+# Inventory: id is an existing weapon slot. The stem "hmissile" searches for
+# hi/hmissile.img, then lo/hmissile.img, inside the HUD archive.
+[[icons]]
+id = 2
+stem = "hmissile"
+
+[[icons]]
+id = 4
+stem = "pigeon"
+
+[[icons]]
+id = 5
+stem = "launch"
+
+[[icons]]
+id = 7
+stem = "cluster"
+
+[[icons]]
+id = 8
+stem = "banana"
+
+[[icons]]
+id = 9
+stem = "axe"
+
+[[icons]]
+id = 10
+stem = "quake"
+
+[[icons]]
+id = 16
+stem = "firepnch"
+
+[[icons]]
+id = 17
+stem = "dragball"
+
+[[icons]]
+id = 19
+stem = "suicide"
+
+[[icons]]
+id = 24
+stem = "sprsheep"
+
+[[icons]]
+id = 25
+stem = "aqua"
+
+[[icons]]
+id = 26
+stem = "mole"
+
+[[icons]]
+id = 27
+stem = "airstrke"
+
+[[icons]]
+id = 28
+stem = "firestrk"
+
+[[icons]]
+id = 29
+stem = "postal"
+
+[[icons]]
+id = 30
+stem = "minestrk"
+
+[[icons]]
+id = 31
+stem = "molestrk"
+
+[[icons]]
+id = 32
+stem = "blwtorch"
+
+[[icons]]
+id = 33
+stem = "drill"
+
+[[icons]]
+id = 35
+stem = "baseball"
+
+[[icons]]
+id = 36
+stem = "girders"
+
+[[icons]]
+id = 37
+stem = "rope"
+
+[[icons]]
+id = 39
+stem = "parachut"
+
+[[icons]]
+id = 41
+stem = "scales"
+
+[[icons]]
+id = 42
+stem = "sbanana"
+
+[[icons]]
+id = 43
+stem = "hgrenade"
+
+[[icons]]
+id = 44
+stem = "thrower"
+
+[[icons]]
+id = 45
+stem = "tamborin"
+
+[[icons]]
+id = 47
+stem = "petrolbm"
+
+[[icons]]
+id = 50
+stem = "shpstrke"
+
+[[icons]]
+id = 51
+stem = "carpet"
+
+[[icons]]
+id = 52
+stem = "cow"
+
+[[icons]]
+id = 53
+stem = "oldwoman"
+
+[[icons]]
+id = 54
+stem = "donkey"
+
+[[icons]]
+id = 55
+stem = "nuke"
+
+[[icons]]
+id = 56
+stem = "armagedn"
+
+[[icons]]
+id = 58
+stem = "surender"
+
+[[icons]]
+id = 59
+stem = "select"
+
+[[icons]]
+id = 61
+stem = "bullet"
+
+[[icons]]
+id = 63
+stem = "gravity"
+
+[[icons]]
+id = 64
+stem = "speed"
+
+[[icons]]
+id = 65
+stem = "laser"
+
+[[icons]]
+id = 66
+stem = "invisibl"
+
+[[icons]]
+id = 67
+stem = "damagex2"
+
+[[icons]]
+id = 1
+stem = "bazooka"
+
+[[icons]]
+id = 3
+stem = "mortar"
+
+[[icons]]
+id = 6
+stem = "grenade"
+
+[[icons]]
+id = 11
+stem = "shotgun"
+
+[[icons]]
+id = 12
+stem = "handgun"
+
+[[icons]]
+id = 13
+stem = "uzi"
+
+[[icons]]
+id = 14
+stem = "minigun"
+
+[[icons]]
+id = 15
+stem = "longbow"
+
+[[icons]]
+id = 18
+stem = "kamikaze"
+
+[[icons]]
+id = 20
+stem = "prod"
+
+[[icons]]
+id = 21
+stem = "dynamite"
+
+[[icons]]
+id = 22
+stem = "mine"
+
+[[icons]]
+id = 23
+stem = "sheep"
+
+[[icons]]
+id = 34
+stem = "girder"
+
+[[icons]]
+id = 38
+stem = "bungee"
+
+[[icons]]
+id = 40
+stem = "teleport"
+
+[[icons]]
+id = 46
+stem = "mbbomb"
+
+[[icons]]
+id = 48
+stem = "skunk"
+
+[[icons]]
+id = 49
+stem = "mingvase"
+
+[[icons]]
+id = 57
+stem = "skipgo"
+
+[[icons]]
+id = 60
+stem = "freeze"
+
+[[icons]]
+id = 62
+stem = "jetpack"
+
+[[icons]]
+id = 68
+stem = "cratespy"
+
+[[icons]]
+id = 69
+stem = "doubletime"
+
+[[icons]]
+id = 70
+stem = "crateshower"
+
+
+# Sprites: keep the ID to replace the art for that existing visual slot. "names"
+# is an archive filename or a list of alternatives separated by | (first match wins).
+# "bank" selects graphics, water or bungee. A filename here is not a pack-local PNG.
+[[sprites]]
+id = 179
+names = "wpbrth.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 180
+names = "wpbrthu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 181
+names = "wpbrthd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 182
+names = "wcough.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 183
+names = "wcoughu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 184
+names = "wcoughd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 185
+names = "wbrth1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 186
+names = "wbrth1u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 187
+names = "wbrth1d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 188
+names = "wbrth2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 189
+names = "wbrth2u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 190
+names = "wbrth2d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 301
+names = "wpbrtlk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 302
+names = "wpbrtlku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 303
+names = "wpbrtlkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 469
+names = "wicelnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 470
+names = "wicelnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 471
+names = "wicelnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 472
+names = "wicelk2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 473
+names = "wicelk2u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 474
+names = "wicelk2d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 475
+names = "wicelk3.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 476
+names = "wicelk3u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 477
+names = "wicelk3d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 478
+names = "wicelook.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 479
+names = "wiceblnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 480
+names = "wiceglnt.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 481
+names = "wicestnd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 137
+names = "wwalk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 138
+names = "wwalku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 139
+names = "wwalkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 269
+names = "wjump.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 270
+names = "wjumpu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 271
+names = "wjumpd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 272
+names = "wland1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 273
+names = "wland1u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 274
+names = "wland1d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 275
+names = "wland2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 276
+names = "wland2u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 277
+names = "wland2d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 278
+names = "wflylnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 279
+names = "wbackflp.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 508
+names = "wflyup.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 509
+names = "wflydn.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 148
+names = "wroll.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 149
+names = "wfly1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 150
+names = "wfly2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 151
+names = "wfly3.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 292
+names = "wtwang.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 293
+names = "wtwangu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 294
+names = "wtwangd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 295
+names = "wsldlk1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 296
+names = "wsldlk1u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 297
+names = "wsldlk1d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 298
+names = "wsldlk2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 299
+names = "wsldlk2u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 300
+names = "wsldlk2d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 513
+names = "wslide.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 514
+names = "wslideu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 515
+names = "wslided.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 510
+names = "wfall.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 511
+names = "wfalldn.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 167
+names = "wjetfly1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 168
+names = "wjetfly2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 169
+names = "wjetfly3.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 170
+names = "wjetfly4.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 171
+names = "wjetflmb.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 172
+names = "wjetflmd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 331
+names = "wjetlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 332
+names = "wjetlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 333
+names = "wjetlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 418
+names = "wtellnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 419
+names = "wtellnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 420
+names = "wtellnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 421
+names = "wteltlk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 422
+names = "wteltlku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 423
+names = "wteltlkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 424
+names = "wteldsv.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 425
+names = "wteldsvu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 426
+names = "wteldsvd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 147
+names = "wbatrope.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 287
+names = "wparalnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 288
+names = "wparacht.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 289
+names = "wparbak.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 290
+names = "wparbaku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 291
+names = "wparbakd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 68
+names = "ropetip.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 69
+names = "ropecuff.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 146
+names = "wbungee.spr"
+bank = "bungee"
+
+[[sprites]]
+id = 140
+names = "wbloww.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 141
+names = "wblowwu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 142
+names = "wblowwd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 143
+names = "wblowa.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 144
+names = "wblowau.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 145
+names = "wblowad.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 304
+names = "wblowlk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 305
+names = "wblowlku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 306
+names = "wblowlkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 313
+names = "wgrnlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 314
+names = "wgrnlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 315
+names = "wgrnlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 316
+names = "wclslnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 317
+names = "wclslnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 318
+names = "wclslnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 319
+names = "wbanlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 320
+names = "wbanlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 321
+names = "wbanlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 322
+names = "wpbmlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 323
+names = "wpbmlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 324
+names = "wpbmlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 325
+names = "whgrlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 326
+names = "whgrlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 327
+names = "whgrlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 397
+names = "waxelnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 398
+names = "waxelnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 399
+names = "waxelnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 400
+names = "waxelk2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 401
+names = "waxelk2u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 402
+names = "waxelk2d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 403
+names = "waxeswn.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 404
+names = "waxeswnu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 405
+names = "waxeswnd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 406
+names = "waxebak.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 407
+names = "waxebaku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 408
+names = "waxebakd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 427
+names = "wthrbak.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 428
+names = "wthrbaku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 429
+names = "wthrbakd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 436
+names = "wbazlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 437
+names = "wbazlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 438
+names = "wbazlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 439
+names = "wflmlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 440
+names = "wflmlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 441
+names = "wflmlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 442
+names = "wbz2lnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 443
+names = "wbz2lnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 444
+names = "wbz2lnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 445
+names = "wbz3lnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 446
+names = "wbz3lnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 447
+names = "wbz3lnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 488
+names = "wuzilnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 489
+names = "wuzilnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 490
+names = "wuzilnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 491
+names = "wshglnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 492
+names = "wshglnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 493
+names = "wshglnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 494
+names = "wbowlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 495
+names = "wbowlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 496
+names = "wbowlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 497
+names = "wbowbk2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 498
+names = "wbowbk2u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 499
+names = "wbowbk2d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 500
+names = "whgnlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 501
+names = "whgnlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 502
+names = "whgnlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 503
+names = "wmgnlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 504
+names = "wmgnlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 505
+names = "wmgnlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 516
+names = "wbow.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 517
+names = "wbowu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 518
+names = "wbowd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 525
+names = "wbaz.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 526
+names = "wbazu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 527
+names = "wbazd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 528
+names = "wflm.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 529
+names = "wflmu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 530
+names = "wflmd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 531
+names = "wbaz2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 532
+names = "wbaz2u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 533
+names = "wbaz2d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 534
+names = "wbaz3.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 535
+names = "wbaz3u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 536
+names = "wbaz3d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 543
+names = "wshotg.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 544
+names = "wshotgu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 545
+names = "wshotgd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 546
+names = "wshotp.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 547
+names = "wshotpu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 548
+names = "wshotpd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 549
+names = "wshotf.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 550
+names = "wshotfu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 551
+names = "wshotfd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 552
+names = "wbowp.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 553
+names = "wbowpu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 554
+names = "wbowpd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 555
+names = "wbowf.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 556
+names = "wbowfu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 557
+names = "wbowfd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 558
+names = "whandg.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 559
+names = "whandgu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 560
+names = "whandgd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 561
+names = "whandf.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 562
+names = "whandfu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 563
+names = "whandfd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 564
+names = "wuzi.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 565
+names = "wuziu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 566
+names = "wuzid.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 567
+names = "wuzif.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 568
+names = "wuzifu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 569
+names = "wuzifd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 570
+names = "wmini.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 571
+names = "wminiu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 572
+names = "wminid.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 573
+names = "wminif.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 574
+names = "wminifu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 575
+names = "wminifd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 576
+names = "wthrgrn.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 577
+names = "wthrgrnu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 578
+names = "wthrgrnd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 579
+names = "wthrcls.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 580
+names = "wthrclsu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 581
+names = "wthrclsd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 582
+names = "wthrban.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 583
+names = "wthrbanu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 584
+names = "wthrband.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 585
+names = "wthrpbm.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 586
+names = "wthrpbmu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 587
+names = "wthrpbmd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 588
+names = "wthrhgr.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 589
+names = "wthrhgru.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 590
+names = "wthrhgrd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 591
+names = "wthrow.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 592
+names = "wthrowu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 593
+names = "wthrowd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 685
+names = "wbaz4.spr|wbaz.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 686
+names = "wbaz4u.spr|wbazu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 687
+names = "wbaz4d.spr|wbazd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 688
+names = "wbaz5.spr|wbaz2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 689
+names = "wbaz5u.spr|wbaz2u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 690
+names = "wbaz5d.spr|wbaz2d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 691
+names = "wbz4lnk.spr|wbazlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 692
+names = "wbz4lnku.spr|wbazlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 693
+names = "wbz4lnkd.spr|wbazlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 694
+names = "wbz5lnk.spr|wbz2lnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 695
+names = "wbz5lnku.spr|wbz2lnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 696
+names = "wbz5lnkd.spr|wbz2lnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 221
+names = "wkami1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 222
+names = "wkami2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 223
+names = "wkami3.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 224
+names = "wkami4.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 225
+names = "wkami5.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 358
+names = "wdrllnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 359
+names = "wdrllnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 360
+names = "wdrllnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 361
+names = "wdrill.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 371
+names = "wkamlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 372
+names = "wkamlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 373
+names = "wkamlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 374
+names = "wkamjmp.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 375
+names = "wkambmr.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 376
+names = "wkambmru.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 377
+names = "wkambmrd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 378
+names = "wfirbl1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 379
+names = "wfirbl1u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 380
+names = "wfirbl1d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 381
+names = "wfirbl2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 382
+names = "wfirbl2u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 383
+names = "wfirbl2d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 384
+names = "wfirair.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 385
+names = "wjapbak.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 386
+names = "wjapbaku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 387
+names = "wjapbakd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 409
+names = "wbndlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 410
+names = "wbndlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 411
+names = "wbndlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 280
+names = "wpnclnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 281
+names = "wpnclnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 282
+names = "wpnclnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 283
+names = "wpnctop.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 284
+names = "wpncbak.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 285
+names = "wpncbaku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 286
+names = "wpncbakd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 362
+names = "wprdlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 363
+names = "wprdlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 364
+names = "wprdlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 365
+names = "wprod.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 366
+names = "wprodu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 367
+names = "wprodd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 368
+names = "wprdbk2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 369
+names = "wprdbk2u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 370
+names = "wprdbk2d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 430
+names = "wbsblnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 431
+names = "wbsblnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 432
+names = "wbsblnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 433
+names = "wbsbbk2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 434
+names = "wbsbbk2u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 435
+names = "wbsbbk2d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 482
+names = "wbatlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 483
+names = "wbatlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 484
+names = "wbatlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 485
+names = "wbatbk2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 486
+names = "wbatbk2u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 487
+names = "wbatbk2d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 512
+names = "wpncup.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 519
+names = "wbsbaim.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 520
+names = "wbsbaimu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 521
+names = "wbsbaimd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 522
+names = "wbsbswn.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 523
+names = "wbsbswnu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 524
+names = "wbsbswnd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 537
+names = "wbataim.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 538
+names = "wbataimu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 539
+names = "wbataimd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 540
+names = "wbatfrd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 541
+names = "wbatfrdu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 542
+names = "wbatfrdd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 307
+names = "whatlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 308
+names = "whatlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 309
+names = "whatlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 310
+names = "wnukelk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 311
+names = "wnukelku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 312
+names = "wnukelkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 328
+names = "wutllnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 329
+names = "wutllnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 330
+names = "wutllnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 334
+names = "wdynlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 335
+names = "wdynlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 336
+names = "wdynlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 337
+names = "wvaslnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 338
+names = "wvaslnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 339
+names = "wvaslnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 340
+names = "wcowlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 341
+names = "wcowlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 342
+names = "wcowlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 343
+names = "wshplnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 344
+names = "wshplnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 345
+names = "wshplnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 346
+names = "wwmnlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 347
+names = "wwmnlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 348
+names = "wwmnlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 349
+names = "wsknlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 350
+names = "wsknlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 351
+names = "wsknlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 352
+names = "wmollnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 353
+names = "wmollnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 354
+names = "wmollnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 355
+names = "wwmn2lk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 356
+names = "wwmn2lku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 357
+names = "wwmn2lkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 388
+names = "wminlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 389
+names = "wminlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 390
+names = "wminlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 412
+names = "wairlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 413
+names = "wairlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 414
+names = "wairlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 415
+names = "wairtlk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 416
+names = "wairtlku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 417
+names = "wairtlkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 65
+names = "sheeplau.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 152
+names = "lshpwlk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 153
+names = "sheepwlk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 154
+names = "spsheep1.spr"
+bank = "graphics"
+round = true
+
+[[sprites]]
+id = 155
+names = "spsheep2.spr"
+bank = "graphics"
+round = true
+
+[[sprites]]
+id = 156
+names = "aquashp1.spr"
+bank = "graphics"
+round = true
+
+[[sprites]]
+id = 157
+names = "aquashp2.spr"
+bank = "graphics"
+round = true
+
+[[sprites]]
+id = 162
+names = "woman.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 163
+names = "sally.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 164
+names = "cowwalk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 165
+names = "cowjump.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 173
+names = "skunk1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 174
+names = "skunk2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 175
+names = "pigeonr0.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 176
+names = "pigeonr1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 177
+names = "pigeonr2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 178
+names = "pigeonr3.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 46
+names = "arrow.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 48
+names = "missile.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 49
+names = "bullet.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 50
+names = "grenade.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 51
+names = "banana.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 52
+names = "mortar.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 53
+names = "cluster.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 54
+names = "clustlet.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 55
+names = "petrolbm.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 56
+names = "hgrenade.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 57
+names = "tamborin.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 58
+names = "hmissil1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 59
+names = "hmissil2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 60
+names = "airmisl.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 61
+names = "sheepfal.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 62
+names = "carpet1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 63
+names = "carpet2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 64
+names = "sheepbrn.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 66
+names = "meteor.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 67
+names = "drill.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 71
+names = "mbbomb.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 72
+names = "letter1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 73
+names = "letter2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 74
+names = "vase.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 75
+names = "vasebit1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 76
+names = "vasebit2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 77
+names = "vasebit3.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 78
+names = "dynamite.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 82
+names = "donkey.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 90
+names = "shptruck.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 91
+names = "cpttruck.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 79
+names = "firehit.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 81
+names = "basehit.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 83
+names = "fireball.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 86
+names = "airjetb.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 87
+names = "airjetg.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 88
+names = "airjeto.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 89
+names = "postbox.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 158
+names = "moledive.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 159
+names = "moledig1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 160
+names = "moledig2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 161
+names = "moledig3.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 166
+names = "molewalk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 45
+names = "mineon.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 47
+names = "mineoff.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 96
+names = "wcrate1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 97
+names = "mcrate1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 98
+names = "ucrate1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 99
+names = "wcrate2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 100
+names = "mcrate2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 101
+names = "ucrate2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 102
+names = "donor.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 107
+names = "wcrate0.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 108
+names = "mcrate0.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 109
+names = "ucrate0.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 110
+names = "oildrum1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 111
+names = "oildrum2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 112
+names = "oildrum3.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 113
+names = "oildrum4.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 14
+names = "grave1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 15
+names = "grave2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 16
+names = "grave3.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 17
+names = "grave4.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 18
+names = "grave5.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 19
+names = "grave6.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 114
+names = "uzihit.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 116
+names = "shothit.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 118
+names = "wormhit1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 119
+names = "wormhit2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 80
+names = "kamismk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 507
+names = "skdsmoke.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 596
+names = "exfoom.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 597
+names = "exbiff.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 598
+names = "expoot.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 599
+names = "expow.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 506
+names = "wdie.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 70
+names = "phone.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 594
+names = "replay.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 595
+names = "netbreak.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 2
+names = "crshairr.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 3
+names = "crshairb.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 4
+names = "crshairg.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 5
+names = "crshairy.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 6
+names = "crshairp.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 7
+names = "crshairc.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 8
+names = "spangler.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 9
+names = "spangleb.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 10
+names = "spangleg.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 11
+names = "spangley.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 12
+names = "spanglep.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 13
+names = "spanglec.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 20
+names = "arrowdnr.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 21
+names = "arrowdnb.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 22
+names = "arrowdng.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 23
+names = "arrowdny.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 24
+names = "arrowdnp.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 25
+names = "arrowdnc.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 26
+names = "arrowsdr.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 27
+names = "arrowsdb.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 28
+names = "arrowsdg.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 29
+names = "arrowsdy.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 30
+names = "arrowsdp.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 31
+names = "arrowsdc.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 32
+names = "cursorr.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 33
+names = "cursorb.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 34
+names = "cursorg.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 35
+names = "cursory.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 36
+names = "cursorp.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 37
+names = "cursorc.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 38
+names = "markerr.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 39
+names = "markerb.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 40
+names = "markerg.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 41
+names = "markery.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 42
+names = "markerp.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 43
+names = "markerc.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 44
+names = "cmarker.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 84
+names = "flame1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 85
+names = "flame2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 120
+names = "petrol-1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 121
+names = "petrol-2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 122
+names = "petrol-3.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 123
+names = "petrol-4.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 124
+names = "petrol1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 125
+names = "petrol2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 126
+names = "petrol3.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 127
+names = "petrol4.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 128
+names = "petrol5.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 129
+names = "petrol6.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 623
+names = "bubble1.spr"
+bank = "water"
+
+[[sprites]]
+id = 624
+names = "bubble2.spr"
+bank = "water"
+
+[[sprites]]
+id = 625
+names = "bubble3.spr"
+bank = "water"
+
+[[sprites]]
+id = 626
+names = "bubble4.spr"
+bank = "water"
+
+[[sprites]]
+id = 627
+names = "wfdrown.spr"
+bank = "water"
+
+[[sprites]]
+id = 628
+names = "grave1.spr"
+bank = "water"
+
+[[sprites]]
+id = 629
+names = "grave2.spr"
+bank = "water"
+
+[[sprites]]
+id = 630
+names = "grave3.spr"
+bank = "water"
+
+[[sprites]]
+id = 631
+names = "grave4.spr"
+bank = "water"
+
+[[sprites]]
+id = 632
+names = "grave5.spr"
+bank = "water"
+
+[[sprites]]
+id = 633
+names = "grave6.spr"
+bank = "water"
+
+[[sprites]]
+id = 636
+names = "wcrate1.spr"
+bank = "water"
+
+[[sprites]]
+id = 637
+names = "mcrate1.spr"
+bank = "water"
+
+[[sprites]]
+id = 638
+names = "ucrate1.spr"
+bank = "water"
+
+[[sprites]]
+id = 639
+names = "donor.spr"
+bank = "water"
+
+[[sprites]]
+id = 640
+names = "wdrown.spr"
+bank = "water"
+
+[[sprites]]
+id = 641
+names = "oildrum.spr"
+bank = "water"
+
+[[sprites]]
+id = 642
+names = "meteor.spr"
+bank = "water"
+
+[[sprites]]
+id = 643
+names = "mineon.spr"
+bank = "water"
+
+[[sprites]]
+id = 644
+names = "mineoff.spr"
+bank = "water"
+
+[[sprites]]
+id = 645
+names = "missile.spr"
+bank = "water"
+
+[[sprites]]
+id = 646
+names = "airmisl.spr"
+bank = "water"
+
+[[sprites]]
+id = 647
+names = "grenade.spr"
+bank = "water"
+
+[[sprites]]
+id = 648
+names = "mortar.spr"
+bank = "water"
+
+[[sprites]]
+id = 649
+names = "cluster.spr"
+bank = "water"
+
+[[sprites]]
+id = 650
+names = "clustlet.spr"
+bank = "water"
+
+[[sprites]]
+id = 651
+names = "bullet.spr"
+bank = "water"
+
+[[sprites]]
+id = 652
+names = "arrow.spr"
+bank = "water"
+
+[[sprites]]
+id = 653
+names = "sheep.spr"
+bank = "water"
+
+[[sprites]]
+id = 654
+names = "carpet1.spr"
+bank = "water"
+
+[[sprites]]
+id = 655
+names = "carpet2.spr"
+bank = "water"
+
+[[sprites]]
+id = 656
+names = "sheepfal.spr"
+bank = "water"
+
+[[sprites]]
+id = 657
+names = "sheepbrn.spr"
+bank = "water"
+
+[[sprites]]
+id = 658
+names = "mbbomb.spr"
+bank = "water"
+
+[[sprites]]
+id = 659
+names = "drill.spr"
+bank = "water"
+
+[[sprites]]
+id = 660
+names = "woman.spr"
+bank = "water"
+
+[[sprites]]
+id = 661
+names = "sally.spr"
+bank = "water"
+
+[[sprites]]
+id = 662
+names = "skunk.spr"
+bank = "water"
+
+[[sprites]]
+id = 663
+names = "mole.spr"
+bank = "water"
+
+[[sprites]]
+id = 664
+names = "cowwalk.spr"
+bank = "water"
+
+[[sprites]]
+id = 665
+names = "pigeonr0.spr"
+bank = "water"
+
+[[sprites]]
+id = 666
+names = "pigeonr1.spr"
+bank = "water"
+
+[[sprites]]
+id = 667
+names = "pigeonr2.spr"
+bank = "water"
+
+[[sprites]]
+id = 668
+names = "pigeonr3.spr"
+bank = "water"
+
+[[sprites]]
+id = 669
+names = "banana.spr"
+bank = "water"
+
+[[sprites]]
+id = 670
+names = "petrolbm.spr"
+bank = "water"
+
+[[sprites]]
+id = 671
+names = "tamborin.spr"
+bank = "water"
+
+[[sprites]]
+id = 672
+names = "hgrenade.spr"
+bank = "water"
+
+[[sprites]]
+id = 673
+names = "hmissil1.spr"
+bank = "water"
+
+[[sprites]]
+id = 674
+names = "hmissil2.spr"
+bank = "water"
+
+[[sprites]]
+id = 675
+names = "aquashp1.spr"
+bank = "water"
+
+[[sprites]]
+id = 676
+names = "aquashp2.spr"
+bank = "water"
+
+[[sprites]]
+id = 677
+names = "vase.spr"
+bank = "water"
+
+[[sprites]]
+id = 678
+names = "vasebit1.spr"
+bank = "water"
+
+[[sprites]]
+id = 679
+names = "vasebit2.spr"
+bank = "water"
+
+[[sprites]]
+id = 680
+names = "vasebit3.spr"
+bank = "water"
+
+[[sprites]]
+id = 681
+names = "dynamite.spr"
+bank = "water"
+
+[[sprites]]
+id = 682
+names = "letter1.spr"
+bank = "water"
+
+[[sprites]]
+id = 683
+names = "letter2.spr"
+bank = "water"
+
+[[sprites]]
+id = 684
+names = "donkey.spr"
+bank = "water"
+
+[[sprites]]
+id = 241
+names = "wwinner.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 242
+names = "wsurndr.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 243
+names = "wsurndru.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 244
+names = "wsurndrd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 245
+names = "wsvr.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 246
+names = "wsvru.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 247
+names = "wsvrd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 248
+names = "wsvb.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 249
+names = "wsvbu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 250
+names = "wsvbd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 251
+names = "wsvg.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 252
+names = "wsvgu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 253
+names = "wsvgd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 254
+names = "wsvy.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 255
+names = "wsvyu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 256
+names = "wsvyd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 257
+names = "wsvp.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 258
+names = "wsvpu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 259
+names = "wsvpd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 260
+names = "wsvc.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 261
+names = "wsvcu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 262
+names = "wsvcd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 263
+names = "wskipgo.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 264
+names = "wskipgou.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 265
+names = "wskipgod.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 266
+names = "wselect.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 267
+names = "wselectu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 268
+names = "wselectd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 391
+names = "wskplnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 392
+names = "wskplnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 393
+names = "wskplnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 394
+names = "wsellnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 395
+names = "wsellnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 396
+names = "wsellnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 448
+names = "wsurlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 449
+names = "wsurlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 450
+names = "wsurlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 451
+names = "wsvrlnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 452
+names = "wsvrlnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 453
+names = "wsvrlnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 454
+names = "wsvblnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 455
+names = "wsvblnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 456
+names = "wsvblnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 457
+names = "wsvglnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 458
+names = "wsvglnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 459
+names = "wsvglnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 460
+names = "wsvylnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 461
+names = "wsvylnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 462
+names = "wsvylnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 463
+names = "wsvplnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 464
+names = "wsvplnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 465
+names = "wsvplnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 466
+names = "wsvclnk.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 467
+names = "wsvclnku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 468
+names = "wsvclnkd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 191
+names = "wblink1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 192
+names = "wblink1u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 193
+names = "wblink1d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 194
+names = "wblink2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 195
+names = "wblink2u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 196
+names = "wblink2d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 197
+names = "wglnce1.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 198
+names = "wglnce1u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 199
+names = "wglnce1d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 200
+names = "wglnce2.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 201
+names = "wglnce2u.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 202
+names = "wglnce2d.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 203
+names = "wbghead.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 204
+names = "wbgheadu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 205
+names = "wbgheadd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 206
+names = "wfist.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 207
+names = "wfistu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 208
+names = "wfistd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 209
+names = "wpeek.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 210
+names = "wpeeku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 211
+names = "wpeekd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 212
+names = "wulook.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 213
+names = "wulooku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 214
+names = "wulookd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 215
+names = "wolook.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 216
+names = "wolooku.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 217
+names = "wolookd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 218
+names = "wscarey.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 219
+names = "wscareyu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 220
+names = "wscareyd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 226
+names = "wscrtch.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 227
+names = "wscrtchu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 228
+names = "wscrtchd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 229
+names = "waccuse.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 230
+names = "waccuseu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 231
+names = "waccused.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 232
+names = "wtache.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 233
+names = "wtacheu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 234
+names = "wtached.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 235
+names = "wmunch.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 236
+names = "wmunchu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 237
+names = "wmunchd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 238
+names = "wlazy.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 239
+names = "wlazyu.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 240
+names = "wlazyd.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 106
+names = "fallout.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 619
+names = "blob.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 115
+names = "uzicase.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 117
+names = "shotcase.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 130
+names = "exhaust.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 131
+names = "hexhaust.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 132
+names = "wexhaust.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 133
+names = "qexhaust.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 134
+names = "feather.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 135
+names = "mexhaust.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 136
+names = "tcloud.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 600
+names = "circle25.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 601
+names = "circle50.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 602
+names = "circle75.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 603
+names = "circl100.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 604
+names = "elipse25.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 605
+names = "elipse50.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 606
+names = "elipse75.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 607
+names = "elips100.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 608
+names = "gassgrn.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 609
+names = "smklt25.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 610
+names = "smklt50.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 611
+names = "smklt75.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 612
+names = "smklt100.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 613
+names = "smkdrk20.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 614
+names = "smkdrk30.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 615
+names = "smkdrk40.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 616
+names = "clouds.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 617
+names = "cloudm.spr"
+bank = "graphics"
+
+[[sprites]]
+id = 618
+names = "cloudl.spr"
+bank = "graphics"
+
+# Optional match overlay styling. Icon size is in logical pixels (16 to 32).
+[hud.overlay]
+panel = 0x000000
+edge = 0x9c9e9c
+alert = 0xff3020
+utility = 0x5bbee4
+super_weapon = 0xe4c55b
+laser_center = 0xffeeee
+laser = 0xb71b16
+icon_size = 28

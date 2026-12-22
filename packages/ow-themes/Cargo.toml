@@ -1,0 +1,12 @@
+[package]
+name = "ow-themes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ow-scene.workspace = true
+ow-formats.workspace = true
+toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
+serde = { version = "1", features = ["derive"] }
+zip = { version = "4.6", default-features = false, features = ["deflate"] }

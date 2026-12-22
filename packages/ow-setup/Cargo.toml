@@ -1,0 +1,12 @@
+[package]
+name = "ow-setup"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+flate2 = "1"
+ow-types.workspace = true
+ow-formats.workspace = true
+ow-sim.workspace = true
+
