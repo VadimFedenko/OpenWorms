@@ -155,4 +155,6 @@ The [workflow](.github/workflows/check.yml) checks formatting, Clippy, rustdoc w
 
 Replay regression tests, local recordings and CLI and Wasm checks live in the separate ReplayChecks workspace. Neither builds nor CI require access to that workspace. See the [asset inventory](User/README.md) for the provenance of the built-in data.
 
-Pages publication is off by default. The demo is synthetic, but that does not establish redistribution rights for the stock terrain data shipped with the viewer. Do not enable deployment before reviewing those assets. Once the intended repository and public distribution rights for the **whole built site** are confirmed, a maintainer can select GitHub Actions as its Pages source and set the repository variable `OPENWORMS_PAGES=true`. Successful default-branch runs then deploy only the contents of `dist/viewer`; the deployment reports the actual site URL. Pull requests cannot deploy.
+Every push to `main` builds the [web viewer](https://vadimfedenko.github.io/OpenWorms/). After the web checks pass, GitHub Actions publishes only `dist/viewer` to GitHub Pages. Windows packaging runs independently. Pull requests and manual checks do not publish. In Settings > Pages, keep the source set to GitHub Actions.
+
+Review the [asset inventory](User/README.md) before adding data to the public build. The synthetic demo does not establish redistribution rights for the bundled terrain data.

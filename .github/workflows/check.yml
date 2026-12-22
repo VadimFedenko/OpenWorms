@@ -65,6 +65,9 @@ jobs:
           }
 
   web:
+    concurrency:
+      group: web-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -87,14 +90,14 @@ jobs:
           fi
       - run: python3 apps/web/build-web.py
       - name: Stage the viewer for Pages
-        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && vars.OPENWORMS_PAGES == 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist/viewer
 
   deploy:
-    needs: [windows, web]
-    if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && vars.OPENWORMS_PAGES == 'true'
+    needs: web
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       pages: write

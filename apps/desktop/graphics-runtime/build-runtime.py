@@ -68,7 +68,7 @@ def main():
         parser.error("Windows requires --windows-sdk and an x64 MSVC developer prompt")
     with tempfile.TemporaryDirectory(prefix="ow-graphics-build-") as scratch:
         # Publish only a complete runtime directory, even if a tool fails.
-        target = Path(scratch)
+        target = Path(scratch).resolve()  # Expand Windows short paths before checking SDK entries.
         staged = target / "output"
         if args.platform == "web":
             build_web(staged, target)
