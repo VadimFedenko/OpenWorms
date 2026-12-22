@@ -9,59 +9,25 @@ env:
   RUSTUP_TOOLCHAIN: "1.100.1"
 
 jobs:
-  windows:
-    runs-on: windows-latest
+  checks:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --component rustfmt,clippy
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy
       - run: cargo fmt --all -- --check
-      - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-      - run: cargo doc --locked --workspace --all-features --no-deps
+      - run: cargo clippy --locked --workspace --exclude openworms-desktop --all-targets --all-features -- -D warnings
+      - run: cargo doc --locked --workspace --exclude openworms-desktop --all-features --no-deps
         env:
           RUSTDOCFLAGS: "-D warnings"
-      - run: cargo test --locked --workspace --all-features
+      - run: cargo test --locked --workspace --exclude openworms-desktop --all-features
       - name: Replay the synthetic demo to its end
         shell: pwsh
         run: |
           $result = cargo run --locked --release -p openworms-cli -- apps/web/site/demo.WAgame
           if ($LASTEXITCODE -ne 0 -or $result -ne 'position=1600 frame=1600 sync=0 opening=NotRequired') {
             throw "Unexpected demo result: $result"
-          }
-
-      - name: Build and verify the portable Windows viewer
-        shell: pwsh
-        run: |
-          $sdkName = 'wasmtime-v51.0.0-x86_64-windows-c-api.zip'
-          $sdk = Join-Path $env:RUNNER_TEMP $sdkName
-          Invoke-WebRequest "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.0/$sdkName" -OutFile $sdk
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer/vswhere.exe"
-          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if (-not $vs) { throw 'MSVC C++ build tools not found' }
-          $devcmd = Join-Path $vs 'VC\Auxiliary\Build/vcvars64.bat'
-          $package = 'package-desktop-ci.cmd'
-          @(
-            "@call `"$devcmd`" || exit /b 1",
-            "@python apps/desktop/build-desktop.py dist/desktop --windows-sdk `"$sdk`""
-          ) | Set-Content -Encoding ascii $package
-          cmd /d /c ".\$package"
-          if ($LASTEXITCODE -ne 0) { throw 'Portable build failed' }
-          $expected = @(
-            'openworms.exe', 'LICENSE', 'graphics-runtime/Wasmtime-LICENSE',
-            'graphics-runtime/ow-graphics-launch.exe', 'graphics-runtime/bin/draw.exe',
-            'graphics-runtime/bin/openworms_graphics_admission.dll', 'graphics-runtime/bin/wasmtime.dll',
-            'User/openworms.toml', 'User/controls.cfg', 'User/Languages/english.lang',
-            'User/Mods/Graphics/Minimal/pack.toml', 'User/Mods/Graphics/Minimal/README.md',
-            'User/Mods/Graphics/Legacy/pack.toml'
-          )
-          $actual = Get-ChildItem dist/desktop -File -Recurse | ForEach-Object {
-            $_.FullName.Substring((Resolve-Path dist/desktop).Path.Length + 1).Replace([char]92, [char]47)
-          }
-          # The pinned 51.0.0 SDK contains LICENSE but no separate NOTICE.
-          if (Compare-Object $actual $expected) { throw 'Unexpected portable package contents' }
-          if (Select-String -Quiet '^folder\s*=' dist/desktop/User/openworms.toml) {
-            throw 'The packaged config must not choose a replay folder'
           }
 
   web:

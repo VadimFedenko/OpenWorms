@@ -151,10 +151,12 @@ See [the project walkthrough](openworms_dive_in.md) for a more detailed guide.
 
 ## Checks and Pages
 
-The [workflow](.github/workflows/check.yml) checks formatting, Clippy, rustdoc with warnings denied, workspace tests, the CLI demo and the standalone web build. It validates the compiled simulation step with Wasm floating-point support disabled; presentation code is outside that gate. The synthetic demo is a smoke test, not a replay parity corpus.
+The [web workflow](.github/workflows/check.yml) checks formatting, Clippy, rustdoc with warnings denied, workspace tests, the CLI demo and the standalone web build. It validates the compiled simulation step with Wasm floating-point support disabled; presentation code is outside that gate. The synthetic demo is a smoke test, not a replay parity corpus.
 
 Replay regression tests, local recordings and CLI and Wasm checks live in the separate ReplayChecks workspace. Neither builds nor CI require access to that workspace. See the [asset inventory](User/README.md) for the provenance of the built-in data.
 
-Every push to `main` builds the [web viewer](https://vadimfedenko.github.io/OpenWorms/). After the web checks pass, GitHub Actions publishes only `dist/viewer` to GitHub Pages. Windows packaging runs independently. Pull requests and manual checks do not publish. In Settings > Pages, keep the source set to GitHub Actions.
+Every push to `main` builds the [web viewer](https://vadimfedenko.github.io/OpenWorms/). After the web checks pass, GitHub Actions publishes only `dist/viewer` to GitHub Pages. Automatic Rust checks exclude the desktop crate. Pull requests and manual checks do not publish. In Settings > Pages, keep the source set to GitHub Actions.
+
+For a portable Windows build, open [Build Windows desktop](https://github.com/VadimFedenko/OpenWorms/actions/workflows/desktop.yml) in Actions, choose **Run workflow** and select the branch. This manual workflow checks the full workspace and uploads the verified package as the `OpenWorms-Windows-x64` artifact. It does not update Pages.
 
 Review the [asset inventory](User/README.md) before adding data to the public build. The synthetic demo does not establish redistribution rights for the bundled terrain data.
