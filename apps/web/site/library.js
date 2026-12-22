@@ -20,7 +20,7 @@ async function metadata(file, decode) {
   return decode(await block(at+4,length), version, at+4);
 }
 
-async function saved(value) {
+async function saved(value,key='replays') {
   const db = await new Promise((ok,fail)=>{
     const req=indexedDB.open('openworms',1);
     req.onupgradeneeded=()=>req.result.createObjectStore('folders');
@@ -29,7 +29,7 @@ async function saved(value) {
   });
   return new Promise((ok,fail)=>{
     const store=db.transaction('folders',value?'readwrite':'readonly').objectStore('folders');
-    const req=value?store.put(value,'replays'):store.get('replays');
+    const req=value?store.put(value,key):store.get(key);
     req.onsuccess=()=>ok(req.result);
     req.onerror=()=>fail(req.error);
     db.close();
@@ -84,7 +84,7 @@ export function library(load,decode,report,onFolderChange) {
     });
     pump();
   }
-  async function use(source) {
+  async function use(source,game=false) {
     const id=++generation;
     const next=new Map(),replays=[];
     for await(const entry of source){
@@ -98,7 +98,8 @@ export function library(load,decode,report,onFolderChange) {
     if(id!==generation)return false;
     const current=()=>id===generation;
     const hasArtwork=['gfx0.dir', 'gfx1.dir', 'gfx.dir'].some(name=>next.has('data/gfx/'+name));
-    if(!await onFolderChange(path=>read(next,path),hasArtwork,current) || !current()) return false;
+    if(game && !hasArtwork) throw Error(t('web.game_missing'));
+    if(!await onFolderChange(path=>read(next,path),hasArtwork,current,game) || !current()) return false;
     files=next;
     items=replays.sort((a,b)=>a.path.localeCompare(b.path));
     loaded=true; updateCount();
@@ -107,6 +108,60 @@ export function library(load,decode,report,onFolderChange) {
     list.scrollTop=0;first=-1;display();
     return true;
   }
+  const setup=el('gameSetup'), status=el('gameStatus'), choose=el('gameChoose');
+  const reopen=el('gameReopen'), skip=el('gameSkip'), picker=el('gameFiles');
+  let previous;
+  if(window.showDirectoryPicker) saved(undefined,'game').then(handle=>{
+    previous=handle;
+    reopen.hidden=!handle;
+  }).catch(()=>{});
+  async function* gameEntries(handle) {
+    if(handle.name.toLowerCase()==='data'){
+      yield* walk(handle,'Data/');
+      return;
+    }
+    // The installation may also contain large unrelated projects and build trees.
+    for await(const entry of handle.values()){
+      if(entry.kind==='directory' && /^(data|user)$/i.test(entry.name))
+        yield* walk(entry,entry.name+'/');
+    }
+  }
+  async function connectGame(handle,entries,restore=false){
+    choose.disabled=reopen.disabled=skip.disabled=true;
+    status.textContent=t('web.game_reading');
+    try{
+      if(restore && await handle.requestPermission({mode:'read'})!=='granted')
+        throw Error(t('web.folder_permission'));
+      if(!await use(handle ? gameEntries(handle) : entries,true)) return;
+      if(handle){
+        previous=handle;
+        reopen.hidden=false;
+        saved(handle,'game').catch(()=>{});
+      }
+      setup.close();
+    }catch(error){status.textContent=detail(error);}
+    finally{
+      choose.disabled=reopen.disabled=skip.disabled=false;
+      if(status.textContent===t('web.game_reading')) status.textContent='';
+    }
+  }
+  choose.onclick=async()=>{
+    if(!window.showDirectoryPicker){picker.click();return;}
+    try{await connectGame(await showDirectoryPicker({mode:'read'}));}
+    catch(error){if(error.name!=='AbortError')status.textContent=detail(error);}
+  };
+  picker.onchange=()=>{
+    const entries=Array.from(picker.files,file=>({
+      path:/^data\//i.test(file.webkitRelativePath) ? file.webkitRelativePath :
+        file.webkitRelativePath.split('/').slice(1).join('/'),
+      file:async()=>file
+    }));
+    picker.value='';
+    if(entries.length)connectGame(null,entries);
+  };
+  reopen.onclick=()=>connectGame(previous,null,true);
+  skip.onclick=()=>setup.close();
+  setup.oncancel=event=>{if(skip.disabled)event.preventDefault();};
   list.onscroll=display;
   el('directory').onchange=e=>{
     const entries=Array.from(e.target.files,f=>({path:f.webkitRelativePath.split('/').slice(1).join('/'),file:async()=>f}));
@@ -145,6 +200,11 @@ export function library(load,decode,report,onFolderChange) {
     if (loaded) el('folderCount').textContent = t('web.folder_count',{replays:items.length,files:files.size});
   }
   return {
+    promptGame(minimal){
+      status.textContent='';
+      skip.textContent=t(minimal?'web.game_skip':'web.game_cancel');
+      setup.showModal();
+    },
     resource: path=>read(files,path),
     relabel() {
       updateCount();

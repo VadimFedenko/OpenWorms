@@ -214,6 +214,7 @@ function paint(now, contours) {
 
 function frame(now) {
   requestAnimationFrame(frame);
+  if (byId('gameSetup').open) { last=0; return; }
   if (!viewer || document.hidden) return;
   const delta = last ? Math.min(250,now-last) : 0;
   last = now;
@@ -364,15 +365,15 @@ function resetGraphicsChoice() {
   graphicsMenu.value = activeChoice;
   configureGraphics('', noGraphics());
 }
-const browserLibrary = library(load,header_info,report,async (read, hasArtwork, isCurrent) => {
+const browserLibrary = library(load,header_info,report,async (read, hasArtwork, isCurrent, game) => {
   if (programs?.overrides()) throw Error(t("web.stop_program_first"));
   if (viewer && !loadingReplay) {
     // Replace the *same* pack against the selected files, not its old artwork.
     // An automatic Minimal fallback can return to Legacy when artwork appears.
     const useLegacy = (!preferredChoice || preferredChoice === 'legacy') && hasArtwork &&
       (!activeChoice || activeChoice === 'minimal') && loadedCatalog?.packs.some(pack => pack.id === 'legacy');
-    const choice = useLegacy ? 'legacy' : activeChoice;
-    if (choice && !await selectGraphics(choice, false, {read, isCurrent, hasArtwork})) return false;
+    const choice = game || useLegacy ? 'legacy' : activeChoice;
+    if (choice && !await selectGraphics(choice, game, {read, isCurrent, hasArtwork})) return false;
   }
   if (!isCurrent()) return false;
   originalGraphics = hasArtwork;
@@ -446,6 +447,11 @@ function setActiveChoice(choice, name, remember) {
 
 async function selectGraphics(id, remember = false, folder) {
   if (!viewer) return false;
+  if (id === 'legacy' && !folder && !originalGraphics) {
+    input?.releaseAll();
+    browserLibrary.promptGame(activeChoice === 'minimal');
+    return false;
+  }
   programs?.cancelPreview();
   const transaction = graphicsRequest(folder?.isCurrent);
   const read = folder?.read ?? resource;
@@ -594,6 +600,7 @@ export async function start() {
       return selectGraphics(options[(at+1)%options.length].value,true);
     },
   });
+  await load();
+  if (viewer && !originalGraphics) browserLibrary.promptGame(activeChoice === 'minimal');
   requestAnimationFrame(frame);
-  load();
 }

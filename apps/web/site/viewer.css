@@ -58,6 +58,16 @@ p{font-size:13px;margin:10px 0 0;overflow-wrap:anywhere}
 #error{color:#ffb5a7}
 dialog{max-width:min(400px,90vw);padding:20px}
 dialog button{margin-top:12px}
+#gameSetup{width:420px;padding:24px;border-radius:14px;background:var(--panel);box-shadow:0 16px 60px #0009}
+#gameSetup::backdrop{background:#030712b8}
+#gameSetup h2{margin:0;font-size:1.45rem}
+#gameHint{margin:8px 0;color:#c5d2e7}
+#gameStatus{color:#ffd69a;overflow-wrap:anywhere}
+#gameStatus:empty{display:none}
+#gameSetup button{width:100%;padding:10px;font-weight:600}
+#gameReopen,#gameReopen[hidden]+#gameChoose{background:#95beff;color:#081427}
+#gameSetup button:hover{filter:brightness(1.12)}
+#gameSkip{background:transparent;color:#c5d2e7}
 @media(max-width:760px){.pack span{display:none}.controls{gap:3px;padding-inline:7px}.time{margin:0 4px}#volume{width:64px}#speed{margin-left:4px}select{max-width:92px}}
 @media(max-width:610px){.controls{flex-wrap:wrap}.time{margin-right:auto}.timeline{margin:0 10px}#take{margin-left:0}.pack{margin-left:auto}#settings{bottom:48px}}
 .library-tools{display:flex;gap:.5rem;align-items:center;font-size:.85rem;flex-wrap:wrap}

@@ -74,6 +74,15 @@
 </section>
 <div class="notices"><p id="warning" role="status" hidden></p><p id="error" role="alert"></p></div>
 </main>
+<dialog id="gameSetup" aria-labelledby="gameTitle" aria-describedby="gameHint">
+  <h2 id="gameTitle" data-text="web.game_title">Use Legacy graphics</h2>
+  <p id="gameHint" data-text="web.game_hint">Choose your Worms Armageddon folder or its Data folder. Game files stay on this device.</p>
+  <p id="gameStatus" role="status"></p>
+  <button id="gameReopen" hidden data-text="web.game_reopen">Use previous game folder</button>
+  <button id="gameChoose" autofocus data-text="web.game_choose">Choose game folder</button>
+  <button id="gameSkip" data-text="web.game_skip">Continue with Minimal</button>
+  <input id="gameFiles" type="file" webkitdirectory multiple hidden>
+</dialog>
 <noscript><p>This replay viewer requires JavaScript.</p></noscript>
 <script defer src="./language-defaults.js"></script>
 <template id="bootstrapFallback">The replay viewer could not start. Reload the page to try again.</template>
