@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: 0BSD
 //! Native I/O stays on the UI thread, outside the playback library.
 use super::bindings::{Chord, WHEEL_DOWN, WHEEL_UP};
-pub(crate) mod surface;
 pub(crate) mod association;
+pub(crate) mod surface;
 use ow_scene::Language;
 use std::{
     cell::{Cell, RefCell},

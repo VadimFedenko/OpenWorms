@@ -444,10 +444,10 @@ impl Session {
                             self.popup = None;
                         } else if self.help {
                             self.help = false;
-                        } else if let Some(chat) = self.playback.chat_ui() {
-                            if chat.editing() {
-                                chat.input('\x1b');
-                            }
+                        } else if let Some(chat) = self.playback.chat_ui()
+                            && chat.editing()
+                        {
+                            chat.input('\x1b');
                         }
                     }
                     Event::Character('\x1b') => {}

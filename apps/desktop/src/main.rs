@@ -4,11 +4,11 @@
 #[cfg(windows)]
 mod app;
 #[cfg(windows)]
-mod library;
-#[cfg(windows)]
 mod bindings;
 #[cfg(windows)]
 mod controls;
+#[cfg(windows)]
+mod library;
 #[cfg(windows)]
 mod output;
 #[cfg(windows)]

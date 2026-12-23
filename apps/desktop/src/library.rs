@@ -644,8 +644,8 @@ mod tests {
     fn scroll_library() {
         let user = PathBuf::from(std::env::var_os("OW_LIBRARY_TEST").unwrap());
         let lang = ow_scene::Language::english();
-        let mut window = Window::new(&lang, 1280, 820).unwrap();
-        window.show(None, &lang);
+        let mut window = Window::new(lang, 1280, 820).unwrap();
+        window.show(None, lang);
         let (w, h) = window.size();
         let mut library = Library::default();
         let start = Instant::now();
