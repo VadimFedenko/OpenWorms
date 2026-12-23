@@ -92,6 +92,10 @@ pub(super) fn update(
         return Ok(());
     }
     super::AppSettings::parse(&updated).map_err(io::Error::other)?;
+    write_atomic(path, &updated)
+}
+
+pub(super) fn write_atomic(path: &Path, updated: &str) -> io::Result<()> {
     let dir = path.parent().expect("settings path has a parent");
     fs::create_dir_all(dir)?;
     let temp_path = dir.join(format!(".openworms.{}.tmp", std::process::id()));

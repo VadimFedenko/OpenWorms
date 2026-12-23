@@ -424,6 +424,9 @@ impl Viewer {
     pub fn seek_end(&mut self) {
         self.seek(usize::MAX);
     }
+    pub fn set_window_active(&mut self, active: bool) {
+        self.playback.clock_mut().set_window_active(active);
+    }
     pub fn pause(&mut self, value: bool) {
         self.playback.clock_mut().pause(value);
     }

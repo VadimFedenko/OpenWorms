@@ -126,6 +126,10 @@ impl Assets {
         self.root.join("openworms.toml")
     }
 
+    pub fn save_controls(&self, source: &str) -> io::Result<()> {
+        settings_file::write_atomic(&self.controls_path(), source)
+    }
+
     pub fn controls_path(&self) -> PathBuf {
         self.root.join("controls.cfg")
     }
@@ -442,6 +446,17 @@ mod tests {
     #[test]
     fn unknown_display_settings_are_rejected() {
         assert!(AppSettings::parse("[display]\nunknown = true\n").is_err());
+    }
+    #[test]
+    fn controls_survive_reopening_the_user_folder() {
+        let root = std::env::temp_dir().join(format!("openworms-keys-{}", std::process::id()));
+        let assets = Assets::new(&root);
+        assets.save_controls("[play]\nfire = Z\n").unwrap();
+        assets.save_controls("[play]\nfire = X\n").unwrap();
+        let path = Assets::new(&root).controls_path();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "[play]\nfire = X\n");
+        fs::remove_file(path).unwrap();
+        fs::remove_dir(root).unwrap();
     }
     #[test]
     fn replay_volume_is_independent_and_preserves_existing_settings() {

@@ -151,7 +151,7 @@ struct Session {
     volume: volume::PlayerVolume,
     popup: Option<controls::Popup>,
     help: bool,
-    help_scroll: usize,
+    editor: controls::Editor,
     screen_redraw_pending: bool,
     viewer_notice: String,
     ui_origin: Instant,
@@ -367,7 +367,17 @@ impl Session {
         loop {
             let (w, h) = window.size();
             let top = h - TOOLBAR_HEIGHT_PX;
-            for event in window.events() {
+            let events = window.events();
+            if self
+                .playback
+                .clock_mut()
+                .set_window_active(window.foreground())
+            {
+                self.clear_audio();
+                self.last = Instant::now();
+                self.screen_redraw_pending = true;
+            }
+            for event in events {
                 if self.library.active() {
                     if matches!(event, Event::CloseViewer) {
                         return None;
@@ -416,22 +426,82 @@ impl Session {
                 {
                     self.programs.invalidate();
                 }
+                if self.help && self.editor.swap.is_some() {
+                    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_ESCAPE, VK_RETURN};
+                    let decision = match event {
+                        Event::Key(key, false) if key.key() == VK_ESCAPE => Some(false),
+                        Event::Key(key, false) if key.key() == VK_RETURN => Some(true),
+                        Event::Down(key, x, y) if key.primary_button() => {
+                            self.editor.swap_hit((w, top), (x, y))
+                        }
+                        Event::MouseMove(x, y) => {
+                            self.mouse = (x, y);
+                            None
+                        }
+                        Event::LostFocus | Event::CloseViewer | Event::Open(_) => None,
+                        _ => continue,
+                    };
+                    if let Some(confirm) = decision {
+                        if let Some((next, _)) = self.editor.swap.take()
+                            && confirm
+                        {
+                            self.commit_binding(next);
+                        }
+                        continue;
+                    }
+                    if !matches!(
+                        event,
+                        Event::LostFocus | Event::CloseViewer | Event::Open(_)
+                    ) {
+                        continue;
+                    }
+                }
+                if self.help
+                    && let Some((action, slot)) = self.editor.capture
+                {
+                    use windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE;
+                    // Defer a modifier until release, so it can also start a chord.
+                    match event {
+                        Event::Key(_, true) | Event::Character(_) => continue,
+                        Event::Key(key, _) if key.key() == VK_ESCAPE && !key.shift() => {
+                            self.editor.cancel();
+                            continue;
+                        }
+                        Event::Key(key, _) if key.is_modifier() => {
+                            self.editor.modifier = Some(key);
+                            continue;
+                        }
+                        Event::KeyUp(code) => {
+                            if let Some(key) = self.editor.modifier
+                                && key.key() == code
+                            {
+                                self.save_binding(action, Some((slot, key)));
+                            }
+                            continue;
+                        }
+                        Event::Key(key, _)
+                        | Event::Down(key, ..)
+                        | Event::MouseWheel { chord: key, .. } => {
+                            self.save_binding(action, Some((slot, key)));
+                            continue;
+                        }
+                        _ => {}
+                    }
+                }
                 match event {
                     Event::CloseViewer => return None,
                     Event::MouseLeave => self.mouse = (-1, -1),
                     Event::Motion(..) => unreachable!(),
                     Event::LostFocus => {
+                        self.editor.cancel();
                         self.popup = None;
                         self.volume.save(&self.assets, window, &self.language);
                         self.unlock_pointer();
                         self.mouse = (-1, -1);
                         self.drag = None;
-                        if self.playback.playing_locally()
-                            && !self.playback.clock().playback_paused()
-                        {
-                            self.toggle();
-                        }
+                        self.last = Instant::now();
                     }
+                    Event::Key(_, true) if self.help => {}
                     Event::KeyUp(key) => self.release_key(key),
                     Event::Key(_, _) if unlocking => self.unlock_pointer(),
                     Event::Key(chord, _)
@@ -499,18 +569,8 @@ impl Session {
                     }
                     Event::MouseWheel { chord, delta, .. } => {
                         if self.help {
-                            let max = controls::help_max_scroll(
-                                &self.bindings,
-                                w,
-                                top,
-                                self.playback.playing_locally(),
-                            );
-                            let step = controls::help_visible_rows(w, top).min(3);
-                            self.help_scroll = if delta > 0 {
-                                self.help_scroll.saturating_sub(step)
-                            } else {
-                                (self.help_scroll + step).min(max)
-                            };
+                            self.editor
+                                .scroll(&self.bindings, &self.language, (w, top), delta > 0);
                         } else {
                             match self
                                 .bindings
@@ -571,7 +631,22 @@ impl Session {
                             continue;
                         }
                         if y < top {
-                            if self.help || self.drag.is_some() {
+                            if self.help {
+                                use windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_RBUTTON;
+                                if (chord.primary_button() || chord.key() == VK_RBUTTON)
+                                    && let Some(action) = self.editor.click(
+                                        &self.bindings,
+                                        &self.language,
+                                        (w, top),
+                                        (x, y),
+                                        chord.primary_button(),
+                                    )
+                                {
+                                    self.save_binding(action, None);
+                                }
+                                continue;
+                            }
+                            if self.drag.is_some() {
                                 continue;
                             }
                             let chat = self.playback.visible_chat_height(top);

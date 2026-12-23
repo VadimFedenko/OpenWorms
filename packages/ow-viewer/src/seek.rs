@@ -389,6 +389,7 @@ impl<
         self.round_announcements
             .clone_from(&point.round_announcements);
         self.ended = self.player.ended();
+        self.replay_fade_start = self.ended.then_some(self.ui_ms);
         self.failed = None;
         self.previous = None;
         self.events.clear();

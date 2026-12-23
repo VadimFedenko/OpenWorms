@@ -10,8 +10,10 @@ pub(crate) const ACCENT: u32 = 0xe2e5eb;
 const DIM: u32 = 0xa1a5b1;
 const TRACK_MARGIN: i32 = 16;
 mod bar;
+mod editor;
 pub use bar::{Popup, Track, toolbar_action_at, volume_at};
 pub(crate) use bar::{button_surface, rounded};
+pub use editor::Editor;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
@@ -130,7 +132,7 @@ pub struct ReplayControlOverlay<'a> {
     pub sync_warnings: usize,
 
     pub help: bool,
-    pub help_scroll: usize,
+    pub editor: &'a Editor,
     pub bindings: &'a Bindings,
     pub viewer_notice: &'a str,
     pub language: &'a ow_scene::Language,
@@ -150,19 +152,6 @@ fn speed_label((numerator, denominator): (u32, u32)) -> String {
         (1, 4) => "¼×".to_owned(),
         _ => format!("{numerator}/{denominator}×"),
     }
-}
-
-fn help_row_height(width: i32) -> i32 {
-    if width < 560 { 80 } else { 28 }
-}
-
-pub fn help_visible_rows(width: i32, top: i32) -> usize {
-    ((top - 70) / help_row_height(width)).max(1) as usize
-}
-
-pub fn help_max_scroll(bindings: &Bindings, width: i32, top: i32, local: bool) -> usize {
-    let rows = help_visible_rows(width, top);
-    bindings.help(local).count().saturating_sub(rows)
 }
 
 fn color(rgb: u32) -> u32 {
@@ -243,6 +232,17 @@ fn label(dc: HDC, x: i32, y: i32, w: i32, s: &str, rgb: u32) {
     }
 }
 
+/// Same 24px key face for the capture prompt and editable shortcuts.
+fn key_width(dc: HDC, key: &str) -> i32 {
+    (bar::text_pixels(dc, key) + 16).max(30)
+}
+
+fn keycap(dc: HDC, x: i32, y: i32, width: i32, key: &str) {
+    bar::rounded(dc, x, y, width, 24, 4, 0x6b7482);
+    bar::rounded(dc, x + 1, y + 1, width - 2, 22, 3, 0x19222f);
+    label(dc, x, y - 4, width, key, PAPER);
+}
+
 fn wrapped_label(dc: HDC, x: i32, y: i32, w: i32, h: i32, s: &str, rgb: u32) {
     let mut area = RECT {
         left: x,
@@ -301,15 +301,11 @@ impl ReplayControlOverlay<'_> {
                 .unwrap_or_default();
             let caption = text("toolbar.pointer_unlock");
             let gap = 8;
-            let key_width = (bar::text_pixels(dc, &key) + 16)
-                .max(30)
-                .min((w - gap).max(1));
+            let key_width = key_width(dc, &key).min((w - gap).max(1));
             let caption_width = bar::text_pixels(dc, caption).min((w - key_width - gap).max(0));
             let x = (w - key_width - gap - caption_width) / 2;
             let y = t + (TOOLBAR_HEIGHT_PX - 24) / 2;
-            bar::rounded(dc, x, y, key_width, 24, 4, 0x6b7482);
-            bar::rounded(dc, x + 1, y + 1, key_width - 2, 22, 3, 0x19222f);
-            label(dc, x, y - 4, key_width, &key, PAPER);
+            keycap(dc, x, y, key_width, &key);
             label(
                 dc,
                 x + key_width + gap,
@@ -371,72 +367,7 @@ impl ReplayControlOverlay<'_> {
             );
         }
         if self.help {
-            let width = w.min(1060);
-            let left = (w - width) / 2;
-            let row_height = help_row_height(w);
-            let visible = help_visible_rows(w, t);
-            let count = self.bindings.help(local).count();
-            let first = self
-                .help_scroll
-                .min(help_max_scroll(self.bindings, w, t, local));
-            rect(dc, left, 0, width, t, PANEL_BACKGROUND_COLOR);
-            rect(dc, left, 0, width, 3, ACCENT);
-            label(
-                dc,
-                left,
-                4,
-                width,
-                text(if local { "help.play" } else { "help.title" }),
-                ACCENT,
-            );
-            for (i, (action, keys)) in self
-                .bindings
-                .help(local)
-                .skip(first)
-                .take(visible)
-                .enumerate()
-            {
-                let row = 36 + i as i32 * row_height;
-                let id = if action == "interpolation" {
-                    if self.interpolation_enabled {
-                        "help.action.interpolation_on".to_owned()
-                    } else {
-                        "help.action.interpolation_off".to_owned()
-                    }
-                } else {
-                    crate::bindings::Command::parse(action)
-                        .map_or_else(String::new, crate::bindings::Command::description_key)
-                };
-                let description = self.language.text(&id);
-                let keys = ow_bindings::display_binding(keys, self.language);
-                if i % 2 == 0 {
-                    rect(dc, left, row, width, row_height, CONTROL_SURFACE_COLOR);
-                }
-                if w < 560 {
-                    wrapped_label(dc, left + 6, row + 4, width - 12, 36, &keys, ACCENT);
-                    wrapped_label(dc, left + 6, row + 40, width - 12, 36, description, PAPER);
-                } else {
-                    let key_width = (width * 2 / 5).min(360);
-                    label(dc, left + 6, row - 2, key_width - 12, &keys, ACCENT);
-                    label(
-                        dc,
-                        left + key_width,
-                        row - 2,
-                        width - key_width - 12,
-                        description,
-                        PAPER,
-                    );
-                }
-            }
-            let footer = self.language.message(
-                "help.scroll",
-                &[
-                    ("first", &(first + 1).to_string()),
-                    ("last", &(first + visible).min(count).to_string()),
-                    ("count", &count.to_string()),
-                ],
-            );
-            label(dc, left, t - 32, width, &footer, DIM);
+            self.editor.draw(dc, self);
         }
         if let Some(menu) = self.popup {
             menu.draw(dc, w, t, self.mouse);

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: 0BSD
 //! Portable replay and local-play binding syntax and dispatch.
 #![forbid(unsafe_code)]
+mod editor;
+pub use editor::SwapPreview;
 use ow_scene::Language;
 use std::{collections::HashMap, fmt};
 
@@ -54,6 +56,27 @@ pub struct Chord {
 }
 
 impl Chord {
+    fn token(self) -> String {
+        let key = key_token(self.key);
+        let mut parts = Vec::new();
+        for (flag, label) in [
+            (SHIFT, "Shift"),
+            (CTRL, "Ctrl"),
+            (ALT, "Alt"),
+            (ZERO_KEY_MODIFIER, "0"),
+        ] {
+            if self.modifiers & flag != 0 {
+                parts.push(label);
+            }
+        }
+        parts.push(&key);
+        parts.join(" + ")
+    }
+
+    pub fn is_modifier(self) -> bool {
+        matches!(self.key, VK_SHIFT | VK_CONTROL | VK_MENU | VK_0)
+    }
+
     pub fn key(self) -> u16 {
         self.key
     }
@@ -299,8 +322,25 @@ impl Binding {
 }
 
 pub struct Bindings {
+    source: String,
     entries: Vec<Binding>,
 }
+
+// Additional Windows virtual keys available in the desktop editor.
+const EXTRA_KEYS: &[(u16, &str)] = &[
+    (0x14, "CapsLock"),
+    (0x90, "NumLock"),
+    (0x6a, "NumpadMultiply"),
+    (0x6e, "NumpadDecimal"),
+    (0x6f, "NumpadDivide"),
+    (0xba, "Semicolon"),
+    (0xbf, "Slash"),
+    (0xdb, "BracketLeft"),
+    (0xdc, "Backslash"),
+    (0xdd, "BracketRight"),
+    (0xde, "Quote"),
+    (0xe2, "IntlBackslash"),
+];
 
 fn key_code(name: &str) -> Option<u16> {
     let name = name.trim().to_ascii_lowercase();
@@ -341,6 +381,16 @@ fn key_code(name: &str) -> Option<u16> {
             name.as_bytes()[0].to_ascii_uppercase() as u16
         }
         _ => {
+            if let Some((code, _)) = EXTRA_KEYS
+                .iter()
+                .find(|(_, token)| token.eq_ignore_ascii_case(&name))
+            {
+                return Some(*code);
+            }
+            if let Some(digit) = name.strip_prefix("numpad") {
+                let n = digit.parse::<u16>().ok()?;
+                return (n <= 9).then(|| 0x60 + n);
+            }
             let f = name.strip_prefix('f')?.parse::<u16>().ok()?;
             if !(1..=12).contains(&f) {
                 return None;
@@ -477,12 +527,16 @@ impl Bindings {
                 }
             };
         }
-        Ok(Self { entries })
+        Ok(Self {
+            entries,
+            source: source.to_owned(),
+        })
     }
 
     pub fn from_source(source: Option<&str>) -> Result<Self, BindingError> {
         let mut defaults = Self::parse(DEFAULT_KEY_BINDINGS)?;
         if let Some(source) = source {
+            defaults.source = source.to_owned();
             for entry in Self::parse(source)?.entries {
                 let Some(default) = defaults
                     .entries
@@ -509,6 +563,85 @@ impl Bindings {
         }
         defaults.validate()?;
         Ok(defaults)
+    }
+
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+
+    /// Replace one slot, or restore the command's defaults. Keep comments,
+    /// other scopes, and partial user configurations intact.
+    pub fn rebind(
+        &self,
+        action: Command,
+        local: bool,
+        change: Option<(usize, Chord)>,
+    ) -> Result<Self, BindingError> {
+        let entry = self
+            .entries
+            .iter()
+            .find(|e| e.active(local) && e.action == action)
+            .ok_or(BindingError::Scope {
+                action: action.key(),
+            })?;
+        let keys = if let Some((index, chord)) = change {
+            if key_token(chord.key).is_empty() || index >= entry.chords.len() {
+                return Err(BindingError::EventType {
+                    action: action.key(),
+                });
+            }
+            let mut slots = entry.chords.clone();
+            slots[index] = chord;
+            Self::slot_tokens(slots)
+        } else {
+            Self::parse(DEFAULT_KEY_BINDINGS)?
+                .hint(action, local)
+                .unwrap()
+                .to_owned()
+        };
+        let source = Self::patch_keys(&self.source, entry, &keys);
+        Self::from_source(Some(&source))
+    }
+
+    fn slot_tokens(slots: Vec<Chord>) -> String {
+        slots
+            .into_iter()
+            .map(Chord::token)
+            .collect::<Vec<_>>()
+            .join(" | ")
+    }
+
+    fn patch_keys(original: &str, entry: &Binding, keys: &str) -> String {
+        let action = entry.action;
+        let section = match entry.scope {
+            Scope::Play => "[play]",
+            Scope::Replay => "[replay]",
+            Scope::Common => "[common]",
+        };
+        let mut source = original.to_owned();
+        let mut active = false;
+        let mut start = 0;
+        for line in original.split_inclusive('\n') {
+            let text = line.trim_start_matches('\u{feff}').trim();
+            if text.starts_with('[') {
+                active = text == section;
+            } else if active
+                && let Some((name, value)) = text.split_once('=')
+                && name.trim() == action.key()
+            {
+                let end = start + line.trim_end().len();
+                source.replace_range(end - value.trim().len()..end, keys);
+                return source;
+            }
+            start += line.len();
+        }
+        let nl = if source.contains("\r\n") {
+            "\r\n"
+        } else {
+            "\n"
+        };
+        source.push_str(&format!("{nl}{section}{nl}{} = {keys}{nl}", action.key()));
+        source
     }
 
     fn validate(&self) -> Result<(), BindingError> {
@@ -674,22 +807,7 @@ impl Bindings {
                 entry
                     .chords
                     .iter()
-                    .map(|chord| {
-                        let key = key_token(chord.key);
-                        let mut parts = Vec::new();
-                        for (flag, label) in [
-                            (SHIFT, "Shift"),
-                            (CTRL, "Ctrl"),
-                            (ALT, "Alt"),
-                            (ZERO_KEY_MODIFIER, "0"),
-                        ] {
-                            if chord.modifiers & flag != 0 {
-                                parts.push(label);
-                            }
-                        }
-                        parts.push(&key);
-                        display_binding(&parts.join(" + "), lang)
-                    })
+                    .map(|chord| display_binding(&chord.token(), lang))
                     .collect()
             })
     }
@@ -701,6 +819,12 @@ impl Bindings {
 }
 
 fn key_token(key: u16) -> String {
+    if (0x60..=0x69).contains(&key) {
+        return format!("Numpad{}", key - 0x60);
+    }
+    if let Some((_, name)) = EXTRA_KEYS.iter().find(|(code, _)| *code == key) {
+        return name.to_string();
+    }
     if (VK_F1..VK_F1 + 12).contains(&key) {
         return format!("F{}", key - VK_F1 + 1);
     }
@@ -828,6 +952,40 @@ mod tests {
             _ => 0,
         };
         buttons & flag != 0
+    }
+
+    #[test]
+    fn rebind_preserves_partial_files_and_other_modes() {
+        let source = "\u{feff}# notes\r\n[play]\r\nhelp = Ctrl + J\r\n[replay]\r\nhelp = F1\r\n";
+        let keys = Bindings::from_source(Some(source)).unwrap();
+        let k = Chord::from_key(0x4b, false, true, false, false);
+        let keys = keys.rebind(Command::Help, true, Some((0, k))).unwrap();
+        assert_eq!(keys.source(), source.replace("Ctrl + J", "Ctrl + K"));
+        assert_eq!(keys.resolve(k, true), Some((Command::Help, 0)));
+        assert_eq!(keys.hint(Command::Help, false), Some("F1"));
+        let keys = keys
+            .rebind(Command::WeaponGroup, true, Some((4, k)))
+            .err()
+            .unwrap();
+        assert!(matches!(keys, BindingError::Conflict { .. }));
+    }
+
+    #[test]
+    fn range_slots_round_trip_without_changing_their_neighbours() {
+        let keys = Bindings::from_source(Some("# partial")).unwrap();
+        let key = Chord::from_key(0x62, false, false, false, false);
+        let changed = keys
+            .rebind(Command::WeaponGroup, true, Some((4, key)))
+            .unwrap();
+        let loaded = Bindings::from_source(Some(changed.source())).unwrap();
+        assert_eq!(loaded.resolve(key, true), Some((Command::WeaponGroup, 4)));
+        assert_eq!(
+            loaded.indexed_hints(Command::WeaponGroup, true, Language::english())[5],
+            "F6"
+        );
+        let reset = loaded.rebind(Command::WeaponGroup, true, None).unwrap();
+        assert_eq!(reset.hint(Command::WeaponGroup, true), Some("F1-F12"));
+        assert_eq!(reset.resolve(key, true), None);
     }
 
     #[test]

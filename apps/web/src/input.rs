@@ -163,26 +163,74 @@ pub fn input_action(
 
 #[wasm_bindgen]
 pub fn input_hints(local: bool) -> Vec<String> {
-    let language = language();
+    let lang = language();
     BINDINGS.with(|slot| {
-        slot.borrow().as_ref().map_or_else(Vec::new, |bindings| {
-            bindings
-                .help(local)
-                .filter_map(|(id, raw)| {
-                    let action = Command::parse(id)?;
-                    (accepted(action) || matches!(action, Command::Pan | Command::CursorFast)).then(
-                        || {
-                            [
-                                id.to_owned(),
-                                ow_bindings::display_binding(raw, &language),
-                                language.text(&action.description_key()).to_owned(),
-                            ]
-                        },
-                    )
-                })
-                .flatten()
-                .collect()
-        })
+        let mut rows = Vec::new();
+        if let Some(bindings) = slot.borrow().as_ref() {
+            for (group, action, raw, count) in bindings.grouped(local) {
+                if accepted(action) || matches!(action, Command::Pan | Command::CursorFast) {
+                    rows.extend([
+                        group.to_owned(),
+                        action.key().to_owned(),
+                        ow_bindings::display_binding(raw, &lang),
+                        lang.text(&action.description_key()).to_owned(),
+                        count.to_string(),
+                    ]);
+                }
+            }
+        }
+        rows
+    })
+}
+
+#[wasm_bindgen]
+pub fn binding_slots(id: &str, local: bool) -> Vec<String> {
+    BINDINGS.with(|slot| match (slot.borrow().as_ref(), Command::parse(id)) {
+        (Some(bindings), Some(action)) => bindings.indexed_hints(action, local, &language()),
+        _ => Vec::new(),
+    })
+}
+
+/// Validated config followed, only for a swap, by two labels and two original
+/// keys. The caller must wait for confirmation before installing the config.
+#[wasm_bindgen]
+pub fn edited_bindings(
+    id: &str,
+    local: bool,
+    index: usize,
+    keys: Vec<String>,
+) -> Result<Vec<String>, String> {
+    let lang = language();
+    let invalid = || lang.text("controls.unsupported").to_owned();
+    let action = Command::parse(id).ok_or_else(invalid)?;
+    // Empty restores defaults. Otherwise the final code is the primary key.
+    let change = if let Some((code, modifiers)) = keys.split_last() {
+        let held = |name| modifiers.iter().any(|key| key == name);
+        let chord = Chord::from_browser_code(
+            code,
+            held("Shift"),
+            held("Control"),
+            held("Alt"),
+            held("Digit0"),
+        )
+        .ok_or_else(invalid)?;
+        Some((index, chord))
+    } else {
+        None
+    };
+    BINDINGS.with(|slot| {
+        let bindings = slot.borrow();
+        let (next, swap) = bindings
+            .as_ref()
+            .ok_or_else(invalid)?
+            .prepare_edit(action, local, change, &lang)
+            .map_err(|error| error.editor_message(action, &lang))?;
+        let mut result = vec![next.source().to_owned()];
+        if let Some(preview) = swap {
+            result.extend(preview.actions);
+            result.extend(preview.keys);
+        }
+        Ok(result)
     })
 }
 

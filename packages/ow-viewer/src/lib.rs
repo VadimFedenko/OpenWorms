@@ -92,6 +92,7 @@ pub struct Presentation<G, W, R> {
     image_size: (usize, usize),
     position: usize,
     ended: bool,
+    replay_fade_start: Option<u64>,
     outcome: Option<ow_types::MatchOutcome>,
     round_announcements: Vec<RoundAnnouncement>,
     failed: Option<PlaybackError>,
@@ -191,6 +192,7 @@ impl<
             image_size: (0, 0),
             position: 0,
             ended: false,
+            replay_fade_start: None,
             outcome: None,
             round_announcements: Vec::new(),
             failed: None,
@@ -517,6 +519,12 @@ impl<
     }
 
     pub fn hud_feedback(&self) -> ow_themes::HudFeedback {
+        if self.ended && self.live.is_none() {
+            return ow_themes::HudFeedback {
+                repaint: self.graphics.is_some() && self.replay_fade_start.is_some(),
+                ..Default::default()
+            };
+        }
         if self.failed.is_some() || !self.camera.view.hud {
             return Default::default();
         }
@@ -791,6 +799,9 @@ impl<
         };
         let result = match result {
             Ok(ReplayAdvanceResult::PlaybackEnded) => {
+                if !self.ended && self.live.is_none() {
+                    self.replay_fade_start = Some(self.ui_ms);
+                }
                 self.ended = true;
                 return Ok(ReplayAdvanceResult::PlaybackEnded);
             }

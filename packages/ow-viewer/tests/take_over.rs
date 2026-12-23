@@ -111,6 +111,56 @@ fn incomplete_recording_can_continue_past_eof() {
 }
 
 #[test]
+fn replay_end_fades_even_with_hud_hidden_and_clears_on_seek() {
+    let mut v = demo(1600);
+    v.install(
+        ow_themes::mask_recipe::PreparedMask::from_toml(include_str!(
+            "../../../User/Mods/Graphics/Minimal/pack.toml"
+        ))
+        .unwrap(),
+    );
+    v.adapt_view(640, 360);
+    if v.viewport().hud {
+        v.toggle_hud();
+    }
+    v.set_ui_time(100);
+    v.seek_replay_frame(usize::MAX).unwrap();
+    assert!(v.ended() && v.hud_feedback().repaint);
+    let initial = v.draw_window(640, 360, 65536).0.to_vec();
+    v.set_ui_time(400);
+    let middle = v.draw_window(640, 360, 65536).0;
+    assert!(middle.iter().zip(&initial).any(|(&a, &b)| a > 0 && a < b));
+    let mut canvas = ow_themes::Canvas::default();
+    v.record(640, 360, 65536, Some(400), &mut canvas).unwrap();
+    assert!(
+        canvas
+            .commands()
+            .iter()
+            .any(|cmd| { cmd[0] == [0, 0, 640, 360] && cmd[1] == [18, 0, 128, 0] })
+    );
+    v.set_ui_time(700);
+    let end = v.draw_window(640, 360, 65536).0;
+    assert!(end.iter().all(|&pixel| pixel == 0 || pixel == 0xffffff));
+    let lines: Vec<_> = end
+        .as_chunks::<640>()
+        .0
+        .iter()
+        .enumerate()
+        .filter_map(|(y, row)| row.contains(&0xffffff).then_some(y))
+        .collect();
+    assert_eq!(lines, (169..190).collect::<Vec<_>>());
+    assert!(!v.hud_feedback().repaint);
+    v.seek_replay_frame(100).unwrap();
+    assert!(!v.ended());
+    assert!(
+        v.draw_window(640, 360, 65536)
+            .0
+            .iter()
+            .any(|&p| p != 0 && p != 0xffffff)
+    );
+}
+
+#[test]
 fn takeover_during_seek_is_rejected() {
     let mut v = demo(0);
     v.request_seek(500);
@@ -150,6 +200,30 @@ fn recorded_fire_is_only_consumed_after_return() {
     v.return_to_replay();
     step(&mut v, 40);
     assert_eq!(v.world().state().worm(1, 1).unwrap().state_code, charging);
+}
+
+#[test]
+fn focus_pause_preserves_manual_pause_and_discards_background_time() {
+    for local in [false, true] {
+        let mut v = demo(100);
+        if local {
+            assert!(v.take_over());
+        }
+        for paused in [false, true] {
+            v.clock_mut().pause(paused);
+            let start = v.world().frame();
+            assert!(v.clock_mut().set_window_active(false));
+            assert!(!v.clock_mut().set_window_active(false));
+            assert!(v.clock().playback_paused());
+            v.update(Duration::from_secs(60), 500, true, |_| true);
+            assert_eq!(start, v.world().frame());
+            assert!(v.clock_mut().set_window_active(true));
+            assert!(!v.clock_mut().set_window_active(true));
+            assert_eq!(v.clock().playback_paused(), paused);
+            v.update(Duration::from_millis(20), 500, true, |_| true);
+            assert_eq!(v.world().frame().0, start.0 + if paused { 0 } else { 1 });
+        }
+    }
 }
 
 #[test]
@@ -306,19 +380,23 @@ fn inventory_click_uses_hud_pixels_and_can_finish_the_round() {
     v.game_key(GameKey::Fire, true);
     step(&mut v, 1);
     v.game_key(GameKey::Fire, false);
-    for _ in 0..2500 {
-        if v.step().unwrap() == ReplayAdvanceResult::PlaybackEnded {
+    for _ in 0..100 {
+        let status = v.update(Duration::from_millis(500), 50, true, |_| true);
+        if status == ow_viewer::Progress::Returned {
             break;
         }
     }
-    assert!(v.ended());
-    assert!(!v.round_announcements().is_empty());
-    v.toggle_playback();
-    assert!(v.ended());
-    v.return_to_replay();
+    assert!(!v.playing_locally());
+    assert!(!v.clock().playback_paused());
+    assert_eq!(
+        v.world().checksum().unwrap(),
+        demo(100).world().checksum().unwrap()
+    );
     assert!(!v.ended());
     assert!(v.round_announcements().is_empty());
     assert_eq!(v.position(), 100);
+    v.update(Duration::from_millis(20), 50, true, |_| true);
+    assert_eq!(v.position(), 101);
 }
 
 #[test]

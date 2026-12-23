@@ -6,7 +6,11 @@ The [packaging script](../apps/desktop/build-desktop.py) copies the [default set
 
 ## Language and controls
 
-On Windows, put a UTF-8 catalog such as `german.lang` in `User/Languages` and set `language = "german"` under `[interface]` in `User/openworms.toml`. Edit `User/controls.cfg` and restart to apply new shortcuts.
+Open **Settings → Keyboard controls** on Windows or **Settings → Controls** in the browser. Choose **Gameplay** or **Replay**, click an action and press the new key or combination. For actions with several bindings, select the slot first. If the key is in use, review the proposed swap and press **Enter** to accept or **Esc** to cancel. Right-click an action to restore its defaults.
+
+Changes apply immediately. Windows saves them in `User/controls.cfg`. The browser saves them locally.
+
+On Windows, put a UTF-8 catalog such as `german.lang` in `User/Languages` and set `language = "german"` under `[interface]` in `User/openworms.toml`. If you edit `User/controls.cfg` by hand, restart the viewer to load the file.
 
 In the browser, open **Settings → Controls**. Choose **Import controls** for a `.cfg` file or **Import language** for a `.lang` file. Imports stay in this browser. Use **Default controls** or **Default language** to reset each independently. The action list shows the bindings available on your platform. Browser shortcuts, text entry and clicks on interface elements take precedence over gameplay.
 

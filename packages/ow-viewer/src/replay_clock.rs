@@ -19,6 +19,7 @@ pub enum SpeedShortcut {
 pub struct PlaybackClock {
     rate: (u32, u32),
     playback_paused: bool,
+    focus_paused: bool,
     credit: u128,
 }
 
@@ -27,6 +28,7 @@ impl Default for PlaybackClock {
         Self {
             rate: (1, 1),
             playback_paused: false,
+            focus_paused: false,
             credit: 0,
         }
     }
@@ -35,8 +37,19 @@ impl PlaybackClock {
     pub fn pause(&mut self, value: bool) {
         self.playback_paused = value;
     }
+    /// Focus is a temporary suspension independent of the user's pause setting.
+    /// Hosts reset their wall-clock baseline when this returns true.
+    pub fn set_window_active(&mut self, active: bool) -> bool {
+        if self.focus_paused == !active {
+            return false;
+        }
+        self.focus_paused = !active;
+        self.reset_elapsed();
+        true
+    }
+
     pub fn playback_paused(&self) -> bool {
-        self.playback_paused
+        self.playback_paused || self.focus_paused
     }
     /// Approximate legacy quarter-rate representation. Hosts needing the full
     /// replay speed range should use rate().
@@ -140,7 +153,7 @@ impl PlaybackClock {
 
     /// Bound work per event-loop iteration, retaining all unspent credit.
     pub fn due(&mut self, elapsed: Duration, max_steps_this_update: usize) -> usize {
-        if self.playback_paused {
+        if self.playback_paused() {
             return 0;
         }
         self.credit = self

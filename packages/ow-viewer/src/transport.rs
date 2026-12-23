@@ -13,6 +13,7 @@ pub enum Progress {
     Seeking(SeekRequest),
     Reached(SeekRequest),
     Cancelled,
+    Returned,
     Ended,
     Failed(PlaybackError),
 }
@@ -180,6 +181,15 @@ impl<
                     break;
                 }
                 Ok(ReplayAdvanceResult::PlaybackEnded) => {
+                    if local {
+                        self.return_to_replay();
+                        // Automatic return resumes at the fork. A truncated recording
+                        // may already be at EOF, where there is nothing to resume.
+                        if !self.ended {
+                            self.clock_mut().pause(false);
+                        }
+                        return Progress::Returned;
+                    }
                     status = Progress::Ended;
                     break;
                 }

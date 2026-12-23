@@ -1,60 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 use super::*;
-use ow_sim::RoundAnnouncement;
-use ow_types::{ReplayEndState, TeamNumber};
 
 impl Session {
-    pub(super) fn end_caption(&self) -> String {
-        let team_name = |id: TeamNumber| {
-            self.playback
-                .world()
-                .state()
-                .team(id.0)
-                .map(|team| ow_scene::decode_label_bytes(ow_types::bytes_before_nul(&team.name)))
-                .filter(|name| !name.is_empty())
-        };
-        match self.playback.round_announcements() {
-            [RoundAnnouncement::Draw, ..] => self.language.text("end.draw").into(),
-            [RoundAnnouncement::TeamWon(id)] => match team_name(*id) {
-                Some(name) => self.language.message("end.winner", &[("name", &name)]),
-                None => self
-                    .language
-                    .message("end.team_winner", &[("team", &id.0.to_string())]),
-            },
-            announcements @ [RoundAnnouncement::TeamWon(_), ..] => {
-                let names = announcements
-                    .iter()
-                    .filter_map(|announcement| match *announcement {
-                        RoundAnnouncement::TeamWon(id) => Some(match team_name(id) {
-                            Some(name) => name.into_owned(),
-                            None => self
-                                .language
-                                .message("hud.unnamed_team", &[("team", &id.0.to_string())]),
-                        }),
-                        RoundAnnouncement::Draw => None,
-                    })
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                self.language.message("end.winners", &[("names", &names)])
-            }
-            [] => {
-                let finished = self
-                    .playback
-                    .world()
-                    .round_conclusion_query()
-                    .round_finished_seen;
-                let key = match self.playback.outcome().map(|outcome| outcome.state) {
-                    // A terminal draw command is explicit even without a HUD announcement.
-                    Some(ReplayEndState::Draw) => "end.draw",
-                    Some(ReplayEndState::RoundFinished) if finished => "end.round",
-                    Some(ReplayEndState::GameOver) if finished => "end.match",
-                    _ => "end.replay",
-                };
-                self.language.text(key).into()
-            }
-        }
-    }
-
     pub(super) fn update(&mut self, window: &Window) {
         let now = Instant::now();
         self.playback
@@ -129,12 +76,11 @@ impl Session {
         self.screen_redraw_pending |= status != Progress::Idle;
         match status {
             Progress::Ended => {
-                if !self.playback.playing_locally() {
-                    self.timeline_steps = self.playback.position();
-                    self.timeline_exact = true;
-                }
-                self.viewer_notice = self.end_caption();
+                self.timeline_steps = self.playback.position();
+                self.timeline_exact = true;
+                self.viewer_notice.clear();
             }
+            Progress::Returned => self.finish_mode_switch(),
             Progress::Failed(error) => {
                 self.clear_audio();
                 self.viewer_notice = self.language.text("notice.playback_stopped").into();
@@ -233,7 +179,7 @@ impl Session {
             volume: self.volume.level,
             popup: self.popup.as_ref(),
             help: self.help,
-            help_scroll: self.help_scroll,
+            editor: &self.editor,
             bindings: &self.bindings,
             language: &self.language,
             sync_notice: sync_notice.as_deref(),

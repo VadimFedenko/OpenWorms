@@ -74,6 +74,15 @@
   <output id="programState" role="status"></output>
 </div>
 <div class="settings-pane" id="controlsPane" hidden>
+  <div class="binding-head">
+    <div class="binding-tabs">
+      <button id="gameKeys" data-text="controls.gameplay">Gameplay</button>
+      <button id="replayKeys" data-text="controls.replay">Replay</button>
+    </div>
+    <p data-text="web.edit_keys">Click to change · Right-click to reset</p>
+  </div>
+  <ul id="bindingHints"></ul>
+  <p data-text="web.browser_shortcuts">Browser and system shortcuts may take priority.</p>
   <div class="setting-buttons">
     <button id="bindingsImport" data-text="web.import_bindings">Import controls</button>
     <input id="bindingsFile" type="file" accept=".cfg" hidden>
@@ -84,10 +93,22 @@
     <input id="localeFile" type="file" accept=".lang" hidden>
     <button id="localeReset" data-text="web.default_language">Default language</button>
   </div>
-  <p data-text="web.browser_shortcuts">Browser and system shortcuts may take priority.</p>
-  <ul id="bindingHints"></ul>
 </div>
 <output id="preferenceStatus" role="status"></output>
+<dialog id="bindingDialog" aria-labelledby="bindingTitle">
+  <h2 id="bindingTitle"></h2>
+  <div id="bindingPad" tabindex="-1" autofocus>
+    <kbd data-text="controls.waiting">Press a key…</kbd>
+    <p data-text="web.mouse_binding">Or use a mouse button or the wheel here</p>
+  </div>
+  <div id="bindingPreview" hidden></div>
+  <output id="bindingError" role="alert"></output>
+  <div class="setting-buttons">
+    <button id="bindingReset" data-text="web.reset_action">Reset action</button>
+    <button id="bindingSwap" hidden><kbd data-text="control_key.enter">Enter</kbd> <span data-text="controls.swap">Swap</span></button>
+    <button id="bindingCancel"><kbd data-text="control_key.escape">Esc</kbd> <span data-text="web.game_cancel">Cancel</span></button>
+  </div>
+</dialog>
 <dialog id="programConsent" aria-labelledby="programConsentTitle" aria-describedby="programConsentMessage">
   <h2 id="programConsentTitle" data-text="web.consent_title">Run graphics code?</h2>
   <p id="programConsentName"></p>

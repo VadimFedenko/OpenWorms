@@ -223,7 +223,7 @@ fn run_with_language(selected_language: &mut Arc<Language>) -> Result<()> {
         .map(fs::read_to_string)
         .transpose()
         .map_err(|error| controls_error(&error.to_string()))?;
-    let bindings = Arc::new(
+    let mut bindings = Arc::new(
         Bindings::from_source(control_source.as_deref())
             .map_err(|error| controls_error(&error.localized(&language)))?,
     );
@@ -379,17 +379,7 @@ fn run_with_language(selected_language: &mut Arc<Language>) -> Result<()> {
                     assets.clone(),
                     window.size(),
                 )?;
-                session.playback.set_hud_bindings(ow_scene::HudBindings {
-                    chat_show: bindings
-                        .display_hint(Command::ChatShow, false, &language)
-                        .unwrap_or_default(),
-                    chat_toggle_players: bindings.indexed_hints(
-                        Command::ChatTogglePlayer,
-                        false,
-                        &language,
-                    ),
-                    weapon_groups: bindings.indexed_hints(Command::WeaponGroup, true, &language),
-                });
+                session.refresh_hints();
                 match sound {
                     Some(Ok((output, listener))) => {
                         session.sound = Some(output);
@@ -441,6 +431,7 @@ fn run_with_language(selected_language: &mut Arc<Language>) -> Result<()> {
                         }
                     }
                 };
+                bindings = session.bindings;
                 library = session.library;
                 session.volume.save(&assets, &window, &language);
                 settings.audio.replay_volume = Some(session.volume.level);
@@ -556,7 +547,7 @@ impl Session {
             volume: volume::PlayerVolume::new(settings),
             popup: None,
             help: false,
-            help_scroll: 0,
+            editor: controls::Editor::default(),
             screen_redraw_pending: true,
             viewer_notice: String::new(),
             programs: Default::default(),

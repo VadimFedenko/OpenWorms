@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 import {cameraControls} from './camera.js';
-import {input_action, input_hints, set_viewer_bindings} from './openworms_web.js';
+import {bindingEditor} from './binding-editor.js';
+import {input_action, set_viewer_bindings} from './openworms_web.js';
 
 const {text:t, detail, onLanguage, preferenceStatus} = globalThis.openWormsLocale;
 const byId = id => document.getElementById(id);
@@ -18,30 +19,15 @@ export function controls({current, command, refresh, settings, graphics, canvas,
     const saved = Number(localStorage.getItem(seekPref));
     if (Number.isInteger(saved) && saved > 0 && saved <= 10000) seekStep = saved;
   } catch {}
-  function showHints() {
-    const local = !!current()?.local();
-    const hints = input_hints(local);
-    const list = byId('bindingHints');
-    const rows = new DocumentFragment();
-    for (let i=0; i<hints.length; i+=3) {
-      const [id,keys,sharedLabel] = hints.slice(i,i+3);
-      if (id === 'unlock_pointer') byId('playerUnlockKey').textContent = keys;
-      const label = t('web.help.'+id) || sharedLabel;
-      if (!label) continue;
-      const row = document.createElement('li');
-      const code = document.createElement('kbd');
-      code.innerText = keys;
-      row.append(code, ' ', label);
-      row.dataset.action = id;
-      rows.append(row);
+  const showHints = bindingEditor({current, releaseAll, apply:saveBindings});
+  function saveBindings(source) {
+    finishBindings(source);
+    try { localStorage.setItem(controlPref,source); }
+    catch (error) {
+      preferenceStatus(t('notice.preference_not_saved',{error:detail(error)}));
+      return;
     }
-    list.replaceChildren(rows);
-    for (const button of document.querySelectorAll('[data-command]')) {
-      button.querySelector('kbd')?.remove();
-      const action = button.dataset.command;
-      const key = list.querySelector('[data-action="' + action + '"] kbd');
-      if (key) button.append(key.cloneNode(true));
-    }
+    preferenceStatus(t('web.controls_applied'));
   }
   function release(token) {
     const binding = held.get(token);
@@ -117,14 +103,7 @@ export function controls({current, command, refresh, settings, graphics, canvas,
     if (!file) return;
     try {
       if (file.size > MAX_BYTES) throw Error(t('web.controls_size'));
-      const source = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
-      finishBindings(source);
-      try { localStorage.setItem(controlPref,source); }
-      catch (error) {
-        preferenceStatus(t('notice.preference_not_saved',{error:detail(error)}));
-        return;
-      }
-      preferenceStatus(t('web.controls_applied'));
+      saveBindings(new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()));
     } catch (error) {
       preferenceStatus(t('web.controls_rejected',{error:detail(error)}));
     }
@@ -201,14 +180,6 @@ export function controls({current, command, refresh, settings, graphics, canvas,
   document.addEventListener('focusin',event => {
     if (event.target.closest('input,textarea,select,[contenteditable]')) releaseAll();
   });
-  document.addEventListener('visibilitychange',() => {
-    if (document.hidden) releaseAll();
-  });
-  window.addEventListener('blur', () => {
-    releaseAll();
-    if (current()?.local()) command(viewer => viewer.pause(true));
-  });
-
   function onCanvas(event) { return camera.locked() || event.target.matches('canvas'); }
   document.addEventListener('pointerdown', event => {
     if (!onCanvas(event) || event.defaultPrevented || event.pointerType==='touch') return;

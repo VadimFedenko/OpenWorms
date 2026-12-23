@@ -178,3 +178,45 @@ impl GraphicsPack for Box<dyn GraphicsPack> {
         (**self).mapshot(scene)
     }
 }
+
+/// Composite the end screen after all world and HUD layers on either backend.
+pub fn replay_end(
+    mut view: Viewport,
+    commands: Option<&mut Canvas>,
+    pixels: &mut [u32],
+    caption: &str,
+    amount: u32,
+) {
+    let amount = amount.min(256);
+    if amount == 0 {
+        return;
+    }
+    let mut surface = if let Some(canvas) = commands {
+        if let [_, w, h, _] = canvas.legacy_globals()
+            && w > 0
+            && h > 0
+        {
+            view.width = w as usize;
+            view.height = h as usize;
+        }
+        raster::SpriteCanvas::recording(view, canvas)
+    } else {
+        raster::SpriteCanvas::new(view.width as i32, view.height as i32, pixels)
+    };
+    let (w, h) = (surface.width, surface.height);
+    surface.tint([0, 0, w, h], 0, amount);
+    let scale = (h / 120)
+        .clamp(3, 10)
+        .min((w * 9 / 10 / font::width(caption, 1).max(1)).max(1));
+    let text = font::ellipsize(caption, ((w / scale + 1) / 6) as usize);
+    let x = (w - font::width(&text, scale)) / 2;
+    let y = (h - 7 * scale) / 2;
+    font::draw_text(
+        &mut surface,
+        x,
+        y,
+        &text,
+        scale,
+        raster::mix(0, 0xffffff, amount),
+    );
+}

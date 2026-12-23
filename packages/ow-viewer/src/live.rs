@@ -106,6 +106,7 @@ impl<
         let Some(game) = self.live.take() else { return };
         self.stock_alliance = None;
         self.ended = self.player.ended();
+        self.replay_fade_start = self.ended.then_some(self.ui_ms);
         self.failed = None;
         self.outcome = game.outcome;
         self.round_announcements.truncate(game.announcements);

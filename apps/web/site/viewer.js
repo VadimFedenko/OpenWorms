@@ -89,6 +89,7 @@ async function load(file) {
     display.attach(next);
     viewer = next;
     input?.afterLoad();
+    syncFocus();
     sound.reload();
     image = null;
     last = 0;
@@ -253,8 +254,14 @@ function frame(now) {
     if (viewer.ease_camera(delta)) dirty = true;
     if (!dirty && viewer.paused() && !viewer.seeking() && !viewer.hud_repaint()) return;
     const start = performance.now();
+    const wasLocal = viewer.local();
     viewer.tick(now, delta, viewer.seeking()?7:40);
     while (viewer.seeking() && performance.now()-start < 8) viewer.tick(now,0,7);
+    if (wasLocal && !viewer.local()) {
+      input?.releaseAll();
+      sound.reset();
+      sound.level();
+    }
     if (viewer.error()) { sound.reset(); report(t('web.playback_error',{error:viewer.error()})); }
     else {
       sound.play(viewer);
@@ -330,7 +337,19 @@ byId('seek').oninput = e => command(v => {
   if (position === Number(e.target.max)) v.seek_end();
   else v.seek(position);
 });
-document.onvisibilitychange = () => { last = 0; sound.visibility(); };
+function syncFocus(event) {
+  const active = event?.type !== 'blur' && !document.hidden && document.hasFocus();
+  if (!active) {
+    input?.releaseAll();
+    sound.reset();
+  }
+  viewer?.set_window_active(active);
+  last = 0;
+  dirty = true;
+}
+window.addEventListener('blur', syncFocus);
+window.addEventListener('focus', syncFocus);
+document.addEventListener('visibilitychange', () => { syncFocus(); sound.visibility(); });
 document.ondragover = e => e.preventDefault();
 document.ondrop = e => {
   e.preventDefault();

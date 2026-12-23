@@ -44,7 +44,7 @@ Ctrl+right-click pins or unpins the inventory across actions and turns. Right-cl
 
 Clicking **Replay** discards your local turns and returns to the recording paused where you took over. Closing the viewer or opening a new file also discards those turns. The recording itself stays unchanged.
 
-The player toolbar provides playback controls and volume in both replay and local play. Losing window focus releases the mouse and pauses local play.
+The player toolbar provides playback controls and volume in both replay and local play. Switching away releases the mouse and temporarily pauses both replay and local play. Returning to the window resumes playback unless you had paused it yourself. When a local round ends, the recording resumes where you took over, provided there are frames left to play.
 
 ## Replay chat
 

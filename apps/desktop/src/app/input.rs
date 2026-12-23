@@ -1,6 +1,57 @@
 // SPDX-License-Identifier: 0BSD
 use super::*;
 impl Session {
+    pub(super) fn refresh_hints(&mut self) {
+        self.playback.set_hud_bindings(ow_scene::HudBindings {
+            chat_show: self
+                .bindings
+                .display_hint(Command::ChatShow, false, &self.language)
+                .unwrap_or_default(),
+            chat_toggle_players: self.bindings.indexed_hints(
+                Command::ChatTogglePlayer,
+                false,
+                &self.language,
+            ),
+            weapon_groups: self
+                .bindings
+                .indexed_hints(Command::WeaponGroup, true, &self.language),
+        });
+    }
+
+    pub(super) fn save_binding(&mut self, action: Command, change: Option<(usize, Chord)>) {
+        self.editor.modifier = None;
+        let (next, swap) =
+            match self
+                .bindings
+                .prepare_edit(action, self.editor.local, change, &self.language)
+            {
+                Ok(next) => next,
+                Err(error) => {
+                    self.editor.message = error.editor_message(action, &self.language);
+                    return;
+                }
+            };
+        self.editor.cancel();
+        if let Some(preview) = swap {
+            self.editor.swap = Some((next, preview));
+        } else {
+            self.commit_binding(next);
+        }
+    }
+
+    pub(super) fn commit_binding(&mut self, next: Bindings) {
+        if let Err(error) = self.assets.save_controls(next.source()) {
+            self.editor.message = self.language.message(
+                "notice.preference_not_saved",
+                &[("error", &error.to_string())],
+            );
+            return;
+        }
+        self.bindings = Arc::new(next);
+        self.refresh_hints();
+        self.editor.message = self.language.text("controls.saved_hint").into();
+    }
+
     pub(super) fn release_key(&mut self, code: u16) {
         if self.pan_key == Some(code) {
             self.pan_key = None;
@@ -30,6 +81,17 @@ impl Session {
         self.playback.clock_mut().pause(false);
     }
 
+    pub(super) fn finish_mode_switch(&mut self) {
+        self.apply_volume();
+        self.help = false;
+        self.editor.cancel();
+        self.unlock_pointer();
+        self.drag = None;
+        self.clear_audio();
+        self.viewer_notice.clear();
+        self.last = Instant::now();
+    }
+
     pub(super) fn command(
         &mut self,
         action: Action,
@@ -43,18 +105,7 @@ impl Session {
                 } else if !self.playback.take_over() {
                     return None;
                 }
-                self.apply_volume();
-                self.help = false;
-                self.help_scroll = 0;
-                self.unlock_pointer();
-                self.drag = None;
-                self.clear_audio();
-                self.viewer_notice = if self.playback.ended() {
-                    self.end_caption()
-                } else {
-                    String::new()
-                };
-                self.last = Instant::now();
+                self.finish_mode_switch();
             }
             Action::Play => {
                 self.release_keys();
@@ -179,6 +230,7 @@ impl Session {
             Action::HelpOverlay => {
                 self.unlock_pointer();
                 self.help = !self.help;
+                self.editor = controls::Editor::new(self.playback.playing_locally());
             }
         }
         None
@@ -200,7 +252,7 @@ impl Session {
     ) -> Option<PathBuf> {
         let local = self.playback.playing_locally();
         let (action, index) = self.bindings.resolve(chord, local)?;
-        if local && self.help && action != Command::Help {
+        if self.help && action != Command::Help {
             return None;
         }
         if repeated
