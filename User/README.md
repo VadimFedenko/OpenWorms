@@ -56,13 +56,13 @@ supply live connection measurements.
 
 ## Data bundled in the executables and site
 
-| Data | Recorded source and method | Version and distribution review |
-| --- | --- | --- |
-| [Terrain geometry](../packages/ow-setup/src/stock_terrain_geometry/mod.rs) and [decorations](../packages/ow-setup/src/stock_terrain_geometry/decorations.rs) | RopeReplay measurements of occupancy and placement. OpenWorms supplies neutral colours. | Exact source build and public redistribution status unconfirmed. |
-| [Gameplay shapes](../packages/ow-setup/src/stock_game_resources/geometry.rs) | Tested RopeReplay collision spans for arrows, girders and cutters. | Exact source build and public redistribution status unconfirmed. |
-| [Animation clocks](../packages/ow-setup/src/stock_game_resources/timings.rs) | Built-in timing metadata grouped by speed, wrapping and divisor. | Original measurement procedure, source build and distribution status need confirmation. |
-| [classes.deflate](../packages/ow-setup/src/stock_terrain_geometry/legacy_indices/classes.deflate) | Ordered palette keys and logical class IDs from W:A 3.8.1 Level/Custom themes, documented in the [directory](../packages/ow-setup/src/stock_terrain_geometry/legacy_indices/directory.rs). | Shipped with the static viewer for older terrain checks. Review distribution rights before publication. |
-| [Web demo](../apps/web/site/demo.WAgame) | Project owner’s Demo.WAgame recording. | W:A replay format v20. Included in the web player. |
+| Data | Recorded source and method |
+| --- | --- |
+| [Terrain geometry](../packages/ow-setup/src/stock_terrain_geometry/mod.rs) and [decorations](../packages/ow-setup/src/stock_terrain_geometry/decorations.rs) | RopeReplay measurements of occupancy and placement. OpenWorms supplies neutral colours. |
+| [Gameplay shapes](../packages/ow-setup/src/stock_game_resources/geometry.rs) | Tested RopeReplay collision spans for arrows, girders and cutters. |
+| [Animation clocks](../packages/ow-setup/src/stock_game_resources/timings.rs) | Built-in timing metadata grouped by speed, wrapping and divisor. |
+| [classes.deflate](../packages/ow-setup/src/stock_terrain_geometry/legacy_indices/classes.deflate) | Ordered palette keys and logical class IDs from W:A 3.8.1 Level/Custom themes, documented in the [directory](../packages/ow-setup/src/stock_terrain_geometry/legacy_indices/directory.rs). |
+| [Web demo](../apps/web/site/demo.WAgame) | Project owner’s Demo.WAgame recording. |
 
 The timeline counters use OpenWorms vector icons on the web and simple drawing
 primitives on Windows. The desktop runtime ships the license from the pinned

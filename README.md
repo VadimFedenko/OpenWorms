@@ -8,6 +8,7 @@
   <strong><a href="https://vadimfedenko.github.io/OpenWorms/">Open ReplayViewer in your browser</a></strong> &middot;
   <a href="docs/replay-viewer.md">Viewer controls</a> &middot;
   <a href="docs/openworms_dive_in.md">Inside the engine</a> &middot;
+  <a href="https://codeberg.org/VadimFedenko/OpenWorms">Codeberg mirror</a> &middot;
   <a href="LICENSE">0BSD</a>
 </p>
 
