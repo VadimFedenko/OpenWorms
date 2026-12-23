@@ -20,21 +20,60 @@ export async function metadata(file, decode) {
   return decode(await block(at+4,length), version, at+4);
 }
 
-async function saved(value) {
-  const db = await new Promise((ok,fail)=>{
-    const req=indexedDB.open('openworms',1);
-    req.onupgradeneeded=()=>req.result.createObjectStore('folders');
-    req.onsuccess=()=>ok(req.result);
+let database;
+function openDatabase() {
+  return database ??= new Promise((ok,fail)=>{
+    const req=indexedDB.open('openworms',2);
+    req.onupgradeneeded=()=>{
+      if(!req.result.objectStoreNames.contains('folders'))req.result.createObjectStore('folders');
+      req.result.createObjectStore('resources');
+    };
+    req.onsuccess=()=>{
+      req.result.onversionchange=()=>{req.result.close(); database=undefined;};
+      ok(req.result);
+    };
     req.onerror=()=>fail(req.error);
-  });
-  return new Promise((ok,fail)=>{
-    const store=db.transaction('folders',value?'readwrite':'readonly').objectStore('folders');
-    const req=value?store.put(value,'game'):store.get('game');
-    req.onsuccess=()=>ok(req.result);
-    req.onerror=()=>fail(req.error);
-    db.close();
   });
 }
+
+async function transaction(stores,mode,run) {
+  const db=await openDatabase();
+  return new Promise((ok,fail)=>{
+    const tx=db.transaction(stores,mode);
+    tx.onabort=()=>fail(tx.error);
+    try {
+      const request=run(tx);
+      tx.oncomplete=()=>ok(request?.result);
+    } catch(error) { tx.abort(); fail(error); }
+  });
+}
+
+export const localData = {
+  get: key=>transaction('folders','readonly',tx=>tx.objectStore('folders').get(key)),
+  put: (key,value)=>transaction('folders','readwrite',tx=>tx.objectStore('folders').put(value,key)),
+  read: path=>transaction('resources','readonly',tx=>tx.objectStore('resources').get(path)),
+  replace(handle,id,files) {
+    return transaction(['folders','resources'],'readwrite',tx=>{
+      const settings=tx.objectStore('folders'), resources=tx.objectStore('resources');
+      resources.clear();
+      for(const [path,bytes] of files)resources.put(bytes,path);
+      settings.put(id,'source');
+      settings.delete('game');
+      if(handle.getDirectoryHandle) {
+        try { settings.put(handle,'game'); }
+        catch(error) { if(error.name!=='DataCloneError')throw error; }
+      }
+    });
+  },
+  cache(id,path,bytes) {
+    return transaction(['folders','resources'],'readwrite',tx=>{
+      const source=tx.objectStore('folders').get('source');
+      source.onsuccess=()=>{
+        if(source.result===id)tx.objectStore('resources').put(bytes,path);
+      };
+    });
+  },
+};
 
 // Resolve only paths requested by the replay, graphics or sound module.
 // Dropped folders expose FileSystemDirectoryEntry even without showDirectoryPicker.
@@ -75,18 +114,50 @@ export function gameReader(root) {
   };
 }
 
-export function library(onFolderChange) {
+export function library(onFolderChange, onFolderReady, onMinimal, storage=localData) {
   const el=id=>document.getElementById(id);
-  let readGame, audioOnly=false;
+  let readGame, audioOnly=false, offerMinimal=false;
   const setup=el('gameSetup'), status=el('gameStatus'), choose=el('gameChoose');
   const reopen=el('gameReopen'), skip=el('gameSkip');
   const nativePicker=typeof window.showDirectoryPicker==='function';
   choose.hidden=!nativePicker;
-  let previous;
-  const restored=nativePicker && saved().then(handle=>{
+  let previous, source;
+  const restored=Promise.all([storage.get('game'),storage.get('source')]).then(([handle,id])=>{
     previous=handle;
+    source=id;
     reopen.hidden=!handle;
   }).catch(()=>{});
+  function liveReader(handle,id,pending) {
+    const read=gameReader(handle);
+    return async path=>{
+      let bytes;
+      try { bytes=await read(path); }
+      catch(error) {
+        if(!pending?.active && error.name==='NotAllowedError')return storage.read(path).catch(()=>null);
+        throw error;
+      }
+      if(bytes) {
+        if(pending?.active)pending.files.set(path,bytes.slice());
+        else storage.cache(id,path,bytes).catch(()=>{});
+      }
+      return bytes;
+    };
+  }
+  async function restoreReader(){
+    await restored;
+    if(readGame)return readGame;
+    try {
+      if(await previous?.queryPermission({mode:'read'})==='granted'){
+        // Also upgrade folders saved before resource caching was introduced.
+        if(!source){
+          source=crypto.randomUUID?.() ?? String(Date.now());
+          await storage.put('source',source).catch(()=>{});
+        }
+        return readGame=liveReader(previous,source);
+      }
+    }catch{}
+    if(source)return readGame=path=>storage.read(path).catch(()=>null);
+  }
   async function connectGame(handle,restore=false){
     if(skip.disabled)return;
     choose.disabled=reopen.disabled=skip.disabled=true;
@@ -94,14 +165,21 @@ export function library(onFolderChange) {
     try{
       if(restore && await handle.requestPermission({mode:'read'})!=='granted')
         throw Error(t('web.folder_permission'));
-      const read=gameReader(handle);
+      await restored;
+      const id=crypto.randomUUID?.() ?? String(Date.now());
+      const pending={active:true,files:new Map()};
+      const read=liveReader(handle,id,pending);
       if(!audioOnly && !await onFolderChange(read))return;
       readGame=read;
-      if(handle.getDirectoryHandle){
-        previous=handle;
-        reopen.hidden=false;
-        saved(handle).catch(()=>{});
-      }
+      previous=handle.getDirectoryHandle?handle:undefined;
+      reopen.hidden=!previous;
+      source=id;
+      pending.active=false;
+      await storage.replace(handle,id,pending.files).catch(error=>{
+        globalThis.openWormsLocale.preferenceStatus?.(t('notice.preference_not_saved',{error:detail(error)}));
+      });
+      pending.files.clear();
+      if(!audioOnly)onFolderReady();
       if(setup.open)setup.close();
       return true;
     }catch(error){status.textContent=detail(error);}
@@ -122,22 +200,20 @@ export function library(onFolderChange) {
     try{
       const item=event.dataTransfer.items[0];
       const entry=item?.webkitGetAsEntry?.();
-      const handle=entry?.isDirectory ? entry : await item?.getAsFileSystemHandle?.();
+      const handle=await item?.getAsFileSystemHandle?.().catch(()=>null) ?? entry;
       if(!handle || !(handle.isDirectory || handle.kind==='directory'))throw Error(t('web.game_missing'));
       await connectGame(handle);
     }catch(error){status.textContent=detail(error);}
   };
   reopen.onclick=()=>connectGame(previous,true);
-  skip.onclick=()=>setup.close();
+  skip.onclick=()=>{
+    if(!audioOnly && offerMinimal)onMinimal();
+    setup.close();
+  };
   setup.oncancel=event=>{if(skip.disabled)event.preventDefault();};
   return {
     async audioReader(valid){
-      if(readGame)return readGame;
-      await restored;
-      try{
-        if(await previous?.queryPermission({mode:'read'})==='granted')
-          return readGame=gameReader(previous);
-      }catch{}
+      if(await restoreReader())return readGame;
       if(!valid() || setup.open)return null;
       audioOnly=true;
       el('gameTitle').textContent=t('web.sound_enable');
@@ -148,17 +224,20 @@ export function library(onFolderChange) {
       audioOnly=false;
       return readGame;
     },
+    restoreReader,
     async restoreGame(){
-      if(readGame)return onFolderChange(readGame);
-      await restored;
-      if(!previous)return false;
-      try{
-        if(await previous.queryPermission({mode:'read'})==='granted')
-          return await connectGame(previous);
+      const read=await restoreReader();
+      if(!read)return false;
+      try {
+        if(await onFolderChange(read)){
+          onFolderReady();
+          return true;
+        }
       }catch{}
       return false;
     },
     promptGame(minimal){
+      offerMinimal=minimal;
       el('gameTitle').textContent=t('web.game_title');
       status.textContent='';
       skip.textContent=t(minimal?'web.game_skip':'web.game_cancel');

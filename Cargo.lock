@@ -631,6 +631,7 @@ dependencies = [
 name = "openworms-desktop"
 version = "0.5.0"
 dependencies = [
+ "flate2",
  "ow-audio",
  "ow-bindings",
  "ow-formats",
@@ -645,6 +646,7 @@ dependencies = [
  "png",
  "pollster",
  "serde",
+ "serde_json",
  "toml",
  "wgpu",
  "windows-sys",

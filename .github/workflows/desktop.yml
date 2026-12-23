@@ -51,6 +51,7 @@ jobs:
             'openworms.exe', 'LICENSE', 'graphics-runtime/Wasmtime-LICENSE',
             'graphics-runtime/ow-graphics-launch.exe', 'graphics-runtime/bin/draw.exe',
             'graphics-runtime/bin/openworms_graphics_admission.dll', 'graphics-runtime/bin/wasmtime.dll',
+            'User/Games/demo.WAgame',
             'User/openworms.toml', 'User/controls.cfg', 'User/Languages/english.lang',
             'User/Mods/Graphics/Minimal/pack.toml', 'User/Mods/Graphics/Minimal/README.md',
             'User/Mods/Graphics/Legacy/pack.toml'

@@ -354,7 +354,7 @@ mod tests {
     #[test]
     fn single_team_demo_has_only_a_self_kill() {
         let replay = ow_setup::ReplayLimits::NATIVE
-            .parse(include_bytes!("../../../apps/web/site/demo.WAgame"))
+            .parse(include_bytes!("../../../User/Games/demo.WAgame"))
             .unwrap();
         let (game, _) = ow_setup::prepare_replay(replay, Default::default(), |_| Ok(None)).unwrap();
         let mut viewer =

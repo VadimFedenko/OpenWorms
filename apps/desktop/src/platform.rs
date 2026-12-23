@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: 0BSD
 //! Native I/O stays on the UI thread, outside the playback library.
 use super::bindings::{Chord, WHEEL_DOWN, WHEEL_UP};
-mod surface;
+pub(crate) mod surface;
+pub(crate) mod association;
 use ow_scene::Language;
 use std::{
     cell::{Cell, RefCell},
@@ -38,8 +39,8 @@ pub enum Event {
     LostFocus,
     MouseLeave,
     Down(Chord, i32, i32),
-    Up(Chord, i32, i32),
-    MouseMove(i32, i32, u16),
+    Up(Chord, i32),
+    MouseMove(i32, i32),
     Motion(i32, i32, u16),
     MouseWheel {
         chord: Chord,
@@ -88,6 +89,66 @@ pub fn confirm_graphics_program(window: HWND, name: &str, language: &Language) -
             MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2,
         ) == IDYES
     }
+}
+
+/// Native popup, anchored to the client point where the button was released.
+pub fn file_menu(hwnd: HWND, x: i32, y: i32, path: &Path) -> io::Result<()> {
+    let mut point = POINT { x, y };
+    // SAFETY: this is the owning UI thread. TrackPopupMenu runs synchronously
+    // and returns a command ID instead of forwarding it into the player's loop.
+    unsafe {
+        if ClientToScreen(hwnd, &mut point) == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let menu = CreatePopupMenu();
+        if menu.is_null() {
+            return Err(io::Error::last_os_error());
+        }
+        if AppendMenuW(menu, MF_STRING, 1, w!("Open in Folder")) == 0 {
+            let error = io::Error::last_os_error();
+            DestroyMenu(menu);
+            return Err(error);
+        }
+        let choice = TrackPopupMenu(
+            menu,
+            TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON,
+            point.x,
+            point.y,
+            0,
+            hwnd,
+            null(),
+        );
+        DestroyMenu(menu);
+        if choice != 1 {
+            return Ok(());
+        }
+    }
+    reveal_recording(path)
+}
+fn reveal_recording(path: &Path) -> io::Result<()> {
+    let path = nul_terminated_utf16(std::path::absolute(path)?);
+    // SAFETY: COM is balanced on this thread. With cidl=0 the shell selects
+    // the item identified by the absolute PIDL in its parent folder.
+    unsafe {
+        let status = CoInitializeEx(
+            null(),
+            (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32,
+        );
+        if status < 0 {
+            return Err(io::Error::other(format!("COM error 0x{status:08X}")));
+        }
+        let mut item = null_mut();
+        let mut result = SHParseDisplayName(path.as_ptr(), null_mut(), &mut item, 0, null_mut());
+        if result >= 0 && !item.is_null() {
+            result = SHOpenFolderAndSelectItems(item, 0, null(), 0);
+            CoTaskMemFree(item.cast());
+        }
+        CoUninitialize();
+        if result < 0 || item.is_null() {
+            return Err(io::Error::other(format!("Shell error 0x{result:08X}")));
+        }
+    }
+    Ok(())
 }
 
 pub fn prompt_for_game_folder(window: HWND, language: &Language) -> io::Result<Option<PathBuf>> {
@@ -206,48 +267,26 @@ pub fn choose_file(
     Some(PathBuf::from(OsString::from_wide(&name[..len])))
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum PointerArea {
-    Map,
-    Client,
-    Free,
-    Inventory,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct Capture {
-    area: PointerArea,
-    rect: [i32; 4],
-}
-
 thread_local! {
-    static CLIP: Cell<Option<Capture>> = const { Cell::new(None) };
+    static CLIP: Cell<Option<[i32; 4]>> = const { Cell::new(None) };
 }
 
 fn relative() -> bool {
-    CLIP.get().is_some_and(|c| c.area == PointerArea::Map)
+    CLIP.get().is_some()
 }
 
 pub(super) fn release_pointer() {
-    if let Some(old) = CLIP.take() {
-        // SAFETY: only release a restriction installed by this UI thread.
+    if CLIP.take().is_some() {
         unsafe {
             ClipCursor(null());
-            if old.area == PointerArea::Map {
-                SetCursor(LoadCursorW(null_mut(), IDC_ARROW));
-            }
+            SetCursor(LoadCursorW(null_mut(), IDC_ARROW));
         }
     }
 }
 
-// Read the physical position once. A queued move from our own warp then
-// has zero displacement, even if Windows coalesced several mouse messages.
+// Read once: a queued move from our own warp then has zero displacement.
 fn read_motion(hwnd: HWND, buttons: u16) {
-    let Some(Capture {
-        area: PointerArea::Map,
-        rect: [l, t, r, b],
-    }) = CLIP.get()
-    else {
+    let Some([l, t, r, b]) = CLIP.get() else {
         return;
     };
     let (x, y) = ((l + r) / 2, (t + b) / 2);
@@ -264,25 +303,20 @@ fn read_motion(hwnd: HWND, buttons: u16) {
 }
 
 pub struct PointerCapture;
-
 impl Drop for PointerCapture {
     fn drop(&mut self) {
         release_pointer();
     }
 }
-
 impl PointerCapture {
     pub fn relative(&self) -> bool {
         relative()
     }
-    pub fn sync(&self, window: &Window, area: PointerArea, rect: [i32; 4]) {
-        let [l, t, r, b] = rect;
+
+    pub fn sync(&self, window: &Window, [l, t, r, b]: [i32; 4]) {
         let mut origin = POINT::default();
-        // SAFETY: all coordinates are for our own foreground client. Window
-        // messages undo the clip immediately, even in a modal message loop.
         unsafe {
-            if area == PointerArea::Free
-                || l >= r
+            if l >= r
                 || t >= b
                 || !window.foreground()
                 || IsIconic(window.handle) != 0
@@ -299,69 +333,39 @@ impl PointerCapture {
                 right: r + origin.x,
                 bottom: b + origin.y,
             };
-            // The centre of a partially off-screen window can lie outside
-            // every display. Warping to an unreachable point would feed moves
-            // back into the camera forever.
-            if area == PointerArea::Map {
-                let mut info = MONITORINFO {
-                    cbSize: size_of::<MONITORINFO>() as u32,
-                    ..Default::default()
-                };
-                if GetMonitorInfoW(MonitorFromRect(&clip, MONITOR_DEFAULTTONULL), &mut info) == 0 {
-                    release_pointer();
-                    return;
-                }
-                let m = info.rcMonitor;
-                clip.left = clip.left.max(m.left);
-                clip.right = clip.right.min(m.right);
-                clip.top = clip.top.max(m.top);
-                clip.bottom = clip.bottom.min(m.bottom);
-                if clip.right - clip.left < 2 || clip.bottom - clip.top < 2 {
-                    release_pointer();
-                    return;
-                }
-            }
-            let next = Capture {
-                area,
-                rect: [clip.left, clip.top, clip.right, clip.bottom],
+            let mut info = MONITORINFO {
+                cbSize: size_of::<MONITORINFO>() as u32,
+                ..Default::default()
             };
-            let old = CLIP.get();
-            if old == Some(next) {
+            if GetMonitorInfoW(MonitorFromRect(&clip, MONITOR_DEFAULTTONULL), &mut info) == 0 {
+                release_pointer();
                 return;
             }
-            let mut p = POINT::default();
-            let slide = old.filter(|o| {
-                o.area == area && area == PointerArea::Inventory && GetCursorPos(&mut p) != 0
-            });
+            let m = info.rcMonitor;
+            clip.left = clip.left.max(m.left);
+            clip.right = clip.right.min(m.right);
+            clip.top = clip.top.max(m.top);
+            clip.bottom = clip.bottom.min(m.bottom);
+            if clip.right - clip.left < 2 || clip.bottom - clip.top < 2 {
+                release_pointer();
+                return;
+            }
+            let next = [clip.left, clip.top, clip.right, clip.bottom];
+            if CLIP.get() == Some(next) {
+                return;
+            }
             if ClipCursor(&clip) == 0 {
                 release_pointer();
                 return;
             }
             CLIP.set(Some(next));
-            if let Some(old) = slide {
-                // Keep the pointer over the same part of a sliding panel.
-                let dx = next.rect[0] - old.rect[0];
-                SetCursorPos(p.x + dx, p.y);
+            if SetCursorPos((clip.left + clip.right) / 2, (clip.top + clip.bottom) / 2) == 0 {
+                release_pointer();
+                return;
             }
-            if area == PointerArea::Map || old.is_none_or(|o| o.area != area) {
-                if area != PointerArea::Client {
-                    SetCursorPos((clip.left + clip.right) / 2, (clip.top + clip.bottom) / 2);
-                }
-                SetCursor(if area == PointerArea::Map {
-                    null_mut()
-                } else {
-                    LoadCursorW(null_mut(), IDC_ARROW)
-                });
-            }
+            SetCursor(null_mut());
         }
     }
-}
-
-pub fn alt_held() -> bool {
-    unsafe { GetKeyState(VK_MENU.into()) < 0 }
-}
-pub fn scroll_lock() -> bool {
-    unsafe { GetKeyState(VK_SCROLL.into()) & 1 != 0 }
 }
 
 // SAFETY: Windows invokes this on the creating thread. The queue is borrowed
@@ -450,7 +454,7 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                     WM_RBUTTONUP => VK_RBUTTON,
                     _ => VK_MBUTTON,
                 };
-                push(Event::Up(crate::bindings::current_chord(key), x, y));
+                push(Event::Up(crate::bindings::current_chord(key), x));
             }
             WM_MOUSEMOVE if relative() => read_motion(hwnd, wp as u16),
             WM_MOUSEMOVE => {
@@ -460,7 +464,7 @@ unsafe extern "system" fn procedure(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
                     hwndTrack: hwnd,
                     dwHoverTime: 0,
                 });
-                push(Event::MouseMove(x, y, wp as u16));
+                push(Event::MouseMove(x, y));
             }
             windows_sys::Win32::UI::Controls::WM_MOUSELEAVE => push(Event::MouseLeave),
             WM_MOUSEWHEEL => {
@@ -494,14 +498,29 @@ impl Window {
         unsafe {
             SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
             let instance = GetModuleHandleW(null());
-            let class = WNDCLASSW {
+            // Shared handles live with the executable. Load the small frame separately
+            // so the title bar uses the hand-drawn 16/24 px artwork.
+            let icon = |size| {
+                LoadImageW(
+                    instance,
+                    std::ptr::without_provenance(1),
+                    IMAGE_ICON,
+                    size,
+                    size,
+                    LR_SHARED,
+                )
+            };
+            let class = WNDCLASSEXW {
+                cbSize: size_of::<WNDCLASSEXW>() as u32,
+                hIcon: icon(GetSystemMetrics(SM_CXICON)),
+                hIconSm: icon(GetSystemMetrics(SM_CXSMICON)),
                 lpfnWndProc: Some(procedure),
                 hInstance: instance,
                 hCursor: LoadCursorW(null_mut(), IDC_ARROW),
                 lpszClassName: w!("OpenWormsReplay"),
                 ..Default::default()
             };
-            if RegisterClassW(&class) == 0 {
+            if RegisterClassExW(&class) == 0 {
                 return Err(io::Error::last_os_error());
             }
             let width = width.min(GetSystemMetrics(SM_CXSCREEN) - 40).max(1);
@@ -589,22 +608,6 @@ impl Window {
             GetClientRect(self.handle, &mut r);
         }
         (r.right, r.bottom)
-    }
-
-    /// Visible pointer position in physical client pixels, if over our window.
-    pub fn client_pointer(&self) -> Option<(i32, i32)> {
-        let mut p = POINT::default();
-        unsafe {
-            if !self.foreground()
-                || GetCursorPos(&mut p) == 0
-                || WindowFromPoint(p) != self.handle
-                || ScreenToClient(self.handle, &mut p) == 0
-            {
-                return None;
-            }
-        }
-        let (w, h) = self.size();
-        ((0..w).contains(&p.x) && (0..h).contains(&p.y)).then_some((p.x, p.y))
     }
 
     pub fn fullscreen(&mut self) {

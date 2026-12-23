@@ -80,6 +80,8 @@ The terrain itself lives in the simulation. That's why the CLI can [export the d
 
 ## 8. Where to start in the code
 
+The two interactive hosts capture relative mouse movement explicitly. [`ow-controls::CameraControls`](../packages/ow-controls/src/camera.rs) collects and samples that motion beside the gameplay controller. The viewer routes it to the game target, inventory cursor or presentation camera. Camera motion and capture state stay out of the simulation input stream and replay data.
+
 The three hosts live in [`apps/`](../apps/). See the [naming conventions](development.md#rust-naming-conventions) for new Rust code. For your own replay loop, start with `ow_playback::PlaybackSession`. For an interactive player with a camera and switchable graphics, start with [`ow_viewer::OwnedViewer`](../packages/ow-viewer/src/lib.rs).
 
 | If you're changing… | Start in [`packages/`](../packages/) |

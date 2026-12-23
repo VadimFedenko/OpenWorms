@@ -34,9 +34,6 @@ graphics = "legacy"
 # Smooth movement between simulation frames.
 interpolation = true
 
-# Free cursor with middle mouse dragging. Ctrl+F toggles this in the viewer.
-free_camera = true
-
 # Override background scenery. Omit this setting to use the graphics pack default.
 # background = false
 
@@ -57,8 +54,8 @@ extra_info = true          # Show extra replay information, such as crate conten
 
 [audio]
 enabled = true
-volume = 100               # Master volume, 0 to 100.
-# replay_volume = 100        # Replay viewer only, 0 to 100. Omit to start at master volume.
+volume = 30                # Master volume, 0 to 100.
+# replay_volume = 100        # Player volume, 0 to 100. Omit to start at master volume.
 music_volume = 50          # Music volume, 0 to 100.
 
 # Optional folder of WAV files. Missing effects use the original sound bank.

@@ -143,14 +143,6 @@ fn draw(
                 hud.timer_slide
             }
             / 65536;
-    draw_text(
-        canvas,
-        margin,
-        bottom - 51 * scale,
-        &scene.elapsed_clock(),
-        scale,
-        style.muted,
-    );
     box_rect(canvas, margin, timer_top, timer_w, 39 * scale, timer_color);
     let time = scene.turn_clock();
     let urgency = if scene.timer_alert() {

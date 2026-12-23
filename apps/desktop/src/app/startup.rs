@@ -231,7 +231,7 @@ fn run_with_language(selected_language: &mut Arc<Language>) -> Result<()> {
         theme,
         root_override,
         overrides,
-        mut file,
+        file,
     } = parse_options(&mut settings, &language, remaining)?;
     let display = settings.display.clone();
     let folder = assets.root().join("Mods/Graphics");
@@ -322,27 +322,20 @@ fn run_with_language(selected_language: &mut Arc<Language>) -> Result<()> {
             || settings.audio.sound_pack.is_some()
             || settings.audio.speech.is_some());
     let mut replay_folder = settings.replay.browse_folder(root);
-    let mut remember_folder = file.is_none();
-    if file.is_none() {
-        let notice = if packs.is_empty() {
-            language.text("notice.no_graphics")
-        } else {
-            language.text("notice.open_replay")
-        };
-        file = await_replay(
-            &window,
-            browse_root,
-            replay_folder.as_deref(),
-            &bindings,
-            &language,
-            &settings.capture,
-            notice,
-        );
-    }
+    // Only files selected in the viewer should update the Open dialog's folder.
+    let mut remember_folder = false;
+    let mut file = Some(file.unwrap_or_else(|| browse_root.join("Games/demo.WAgame")));
+    let mut library = crate::library::Library::default();
+    let folder = replay_folder
+        .clone()
+        .unwrap_or_else(|| browse_root.join("Games"));
+    library.start(browse_root, &folder, root);
+    let mut played = false;
+    let mut prepared = None;
     while let Some(path) = file.take() {
-        let load = || -> Result<(LoadedReplay, LandscapeArtwork)> {
+        let load = |path: &Path| -> Result<(LoadedReplay, LandscapeArtwork)> {
             let limits = ow_setup::ReplayLimits::NATIVE;
-            let bytes = limits.read(&path)?;
+            let bytes = limits.read(path)?;
             settings
                 .load_replay_with_original_maps(&bytes, root)
                 .map_err(|error| match error {
@@ -350,7 +343,7 @@ fn run_with_language(selected_language: &mut Arc<Language>) -> Result<()> {
                     other => other.into(),
                 })
         };
-        match load() {
+        match prepared.take().map_or_else(|| load(&path), Ok) {
             Ok((game, art)) => {
                 if remember_folder
                     && let Some(parent) = path.parent().filter(|dir| !dir.as_os_str().is_empty())
@@ -414,11 +407,43 @@ fn run_with_language(selected_language: &mut Arc<Language>) -> Result<()> {
                 session.last = Instant::now();
                 session.interpolation_enabled = interpolation_enabled;
                 session.fps = display.fps.unwrap_or_else(|| window.display_refresh_rate());
-                file = session.play(&mut window, browse_root, &assets);
-                session.menu.save_volume(&assets, &window, &language);
-                settings.audio.volume = session.menu.volume;
-                settings.audio.replay_volume = Some(session.menu.replay_volume);
-                settings.display.free_camera = session.free_camera;
+                session.library = library;
+                played = true;
+                // Keep the current session until a library selection is playable.
+                // Pass the prepared game forward so even large maps are loaded just once.
+                let mut retry = None;
+                file = loop {
+                    let next = retry
+                        .take()
+                        .or_else(|| session.play(&mut window, browse_root, &assets));
+                    let Some(candidate) = next else { break None };
+                    match load(&candidate) {
+                        Ok(loaded) => {
+                            prepared = Some(loaded);
+                            if session.library.selected {
+                                session.library.accept_selection();
+                            }
+                            break Some(candidate);
+                        }
+                        Err(error) => {
+                            let message = if error.is::<io::Error>() {
+                                "Could not read this recording."
+                            } else {
+                                "This replay is not supported by the engine yet."
+                            };
+                            if session.library.selected {
+                                retry = session.library.failed_load(message);
+                            } else {
+                                platform::information(window.handle, message, &language);
+                                session.screen_redraw_pending = true;
+                            }
+                            session.last = Instant::now();
+                        }
+                    }
+                };
+                library = session.library;
+                session.volume.save(&assets, &window, &language);
+                settings.audio.replay_volume = Some(session.volume.level);
                 interpolation_enabled = session.interpolation_enabled;
                 if let Some(selected) = session.chosen_graphics {
                     preferred_graphics = selected;
@@ -444,85 +469,12 @@ fn run_with_language(selected_language: &mut Arc<Language>) -> Result<()> {
                 );
             }
         }
-        remember_folder = true;
+        remember_folder = !std::mem::take(&mut library.selected);
+    }
+    if played {
+        platform::association::offer(window.handle, &executable, &language);
     }
     Ok(())
-}
-
-fn await_replay(
-    window: &Window,
-    browse_root: &Path,
-    replay_folder: Option<&Path>,
-    bindings: &Bindings,
-    language: &Language,
-    capture: &Capture,
-    notice: &str,
-) -> Option<PathBuf> {
-    window.show(None, language);
-    let mut redraw = true;
-    loop {
-        for event in window.events() {
-            let open = match event {
-                Event::CloseViewer => return None,
-                Event::Open(path) => return Some(path),
-                Event::Key(chord, false) => {
-                    let action = bindings.replay(chord).map(|(action, _)| action);
-                    if action == Some(Command::Exit) {
-                        return None;
-                    }
-                    if action == Some(Command::Minimize) {
-                        window.minimize();
-                    }
-                    if action == Some(Command::Screenshot) {
-                        let size = window.size();
-                        if let Some(pixels) = window.render_frontend(size, |dc| {
-                            controls::draw_open_replay(dc, size.0, size.1, notice, language)
-                        }) && let Err(error) =
-                            capture::save_screen(capture, browse_root, size, &pixels)
-                        {
-                            platform::alert(
-                                window.handle,
-                                &language.message(
-                                    "notice.capture_failed",
-                                    &[("error", &error.to_string())],
-                                ),
-                                language,
-                            );
-                        }
-                    }
-                    action == Some(Command::Open)
-                }
-                Event::Down(chord, x, y) => {
-                    chord.primary_button() && controls::open_replay_hit(window.size(), x, y)
-                }
-                Event::Paint => {
-                    redraw = true;
-                    false
-                }
-                _ => false,
-            };
-            if open {
-                let file = platform::choose_file(
-                    window.handle,
-                    replay_folder.unwrap_or(Path::new("")),
-                    platform::FileDialogPurpose::OpenReplay,
-                    language,
-                );
-                if file.is_some() {
-                    return file;
-                }
-                redraw = true;
-            }
-        }
-        if redraw {
-            let (width, height) = window.size();
-            window.present(&[0], (1, 1), height, true, |dc| {
-                controls::draw_open_replay(dc, width, height, notice, language);
-            });
-            redraw = false;
-        }
-        window.wait_for_input_or_timeout(100);
-    }
 }
 
 fn apply_display_preferences(playback: &mut OwnedViewer, settings: &Display) {
@@ -577,6 +529,7 @@ impl Session {
         Ok(Self {
             replay_index,
             assets,
+            library: Default::default(),
             replay_folder: None,
             chosen_graphics: None,
             language,
@@ -597,15 +550,10 @@ impl Session {
             timeline_exact: false,
             held_keys: Vec::new(),
             drag: None,
-            camera_keys: CameraKeys {
-                scroll: platform::scroll_lock(),
-                ..Default::default()
-            },
-            free_camera: settings.display.free_camera,
-            motion: (0, 0),
-            aim_remainder: (0, 0),
+            pan_key: None,
+            home_key: None,
             mouse: (-1, -1),
-            menu: menu::GameMenu::new(settings),
+            volume: volume::PlayerVolume::new(settings),
             popup: None,
             help: false,
             help_scroll: 0,

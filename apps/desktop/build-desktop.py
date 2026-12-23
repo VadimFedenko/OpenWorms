@@ -10,6 +10,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 RUNTIME = Path(__file__).resolve().parent / "graphics-runtime"
 BUNDLED_FILES = (
+    ("User/Games/demo.WAgame", "Games/demo.WAgame"),
     ("apps/desktop/defaults/openworms.toml", "openworms.toml"),
     ("apps/desktop/defaults/controls.cfg", "controls.cfg"),
     ("packages/ow-scene/src/english.lang", "Languages/english.lang"),

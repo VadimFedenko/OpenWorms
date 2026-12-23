@@ -136,34 +136,15 @@ impl Window {
     }
 }
 
-impl Window {
-    pub fn render_frontend(&self, (w, h): (i32, i32), paint: impl FnOnce(HDC)) -> Option<Vec<u32>> {
-        if w <= 0 || h <= 0 {
-            return None;
-        }
-        let mut bitmap = Toolbar::new(w, h)?;
-        Some(
-            bitmap
-                .draw(0, self.font, |dc| {
-                    unsafe {
-                        PatBlt(dc, 0, 0, w, h, BLACKNESS);
-                    }
-                    paint(dc);
-                })
-                .to_vec(),
-        )
-    }
-}
-
-struct Toolbar {
+pub(crate) struct Toolbar {
     size: (i32, i32),
-    dc: HDC,
+    pub(crate) dc: HDC,
     bitmap: HBITMAP,
     old: HGDIOBJ,
-    bits: *mut u32,
+    pub(crate) bits: *mut u32,
 }
 impl Toolbar {
-    fn new(w: i32, h: i32) -> Option<Self> {
+    pub(crate) fn new(w: i32, h: i32) -> Option<Self> {
         let info = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
                 biSize: size_of::<BITMAPINFOHEADER>() as u32,

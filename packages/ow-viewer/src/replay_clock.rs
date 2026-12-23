@@ -90,6 +90,18 @@ impl PlaybackClock {
             };
         }
     }
+    pub(crate) fn restore_rate(&mut self, rate: (u32, u32)) {
+        let mut candidate = Self::default();
+        for index in 0..9 {
+            for (fast, slow) in [(false, false), (true, false), (false, true), (true, true)] {
+                candidate.set_replay_speed(index, fast, slow);
+                if candidate.rate == rate {
+                    self.rate = rate;
+                    return;
+                }
+            }
+        }
+    }
     pub fn faster(&mut self) {
         if let Some(&next) = TOOLBAR_RATES
             .iter()

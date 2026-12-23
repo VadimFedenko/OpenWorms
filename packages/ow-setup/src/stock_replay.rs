@@ -483,3 +483,34 @@ pub fn indexed_stock_artwork(
         level,
     })
 }
+/// Terrain-only path for replay thumbnails. Never place teams or start a round.
+pub fn preview_landscape(
+    replay: &Replay,
+    root: &std::path::Path,
+) -> Result<GeneratedLandscape, RoundSetupError> {
+    let request = replay_request(replay, Default::default())?;
+    let pre = initialize_map_header(&request, &replay.map_data)?;
+    let terrain = read_terrain_sync(&replay.header.trailing)?;
+    let named = if request.map.kind == -2 {
+        std::fs::read(root.join(crate::named_map_path(&request.map.name)?)).ok()
+    } else {
+        None
+    };
+    build_replay_land(
+        &pre,
+        &replay.map_data,
+        terrain.as_ref(),
+        named.as_deref(),
+        |directory, classic, quota, palette, _| {
+            let file;
+            let bytes = if let Some(t) = &terrain {
+                t.level_dir.as_slice()
+            } else {
+                file = std::fs::read(root.join(directory).join("Level.dir"))
+                    .map_err(|e| RoundSetupError::InvalidResource(e.to_string()))?;
+                &file
+            };
+            land::archive_theme(&WaDirArchive::parse(bytes)?, classic, quota, palette)
+        },
+    )
+}

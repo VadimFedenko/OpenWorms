@@ -27,6 +27,8 @@ export function displaySettings(stage, resize, redraw) {
   let preferred = percent >= 5 && percent <= 200 ? percent : 100;
 
   let width, height;
+  let previous;
+  const preferenceKey = 'view.v1';
   function apply(viewer) {
     const w = stage.clientWidth, h = stage.clientHeight;
     if (!w || !h) return;
@@ -67,7 +69,19 @@ export function displaySettings(stage, resize, redraw) {
       };
       refresh();
     },
+    remember(viewer) {
+      const value = JSON.stringify(Array.from(viewer.view_preferences()));
+      if (previous === value) return;
+      previous = value;
+      try { localStorage.setItem('openworms.' + preferenceKey, value); } catch {}
+    },
     attach(viewer) {
+      previous = saved(preferenceKey);
+      try {
+        const values = JSON.parse(previous);
+        if (Array.isArray(values) && values.length === 13 && values.every(Number.isInteger))
+          viewer.restore_view_preferences(Int32Array.from(values));
+      } catch {}
       detail.value = String(viewer.detail());
       restore(detail);
       viewer.set_detail(Number(detail.value));

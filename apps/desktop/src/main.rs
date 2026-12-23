@@ -4,6 +4,8 @@
 #[cfg(windows)]
 mod app;
 #[cfg(windows)]
+mod library;
+#[cfg(windows)]
 mod bindings;
 #[cfg(windows)]
 mod controls;

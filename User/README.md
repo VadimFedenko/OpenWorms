@@ -11,14 +11,14 @@ On Windows, put a UTF-8 catalog such as `german.lang` in `User/Languages` and se
 In the browser, open **Settings → Controls**. Choose **Import controls** for a `.cfg` file or **Import language** for a `.lang` file. Imports stay in this browser. Use **Default controls** or **Default language** to reset each independently. The action list shows the bindings available on your platform. Browser shortcuts, text entry and clicks on interface elements take precedence over gameplay.
 
 - Missing entries fall back to the English catalog or [default bindings](../apps/desktop/defaults/controls.cfg). Preserve keys and placeholders such as `{frame}`. Web catalogs can specify a BCP 47 tag in `meta.language`.
-- Keep key names in English. Use `+` for chords, `|` for alternatives and ranges such as `F1-F12` for indexed commands. Use `[common]` for shared shortcuts, `[replay]` for playback and `[play]` for local turns. Some viewer actions such as pause also work during local play. The old `[game]` section is ignored.
+- Keep key names in English. Use `+` for chords, `|` for alternatives and ranges such as `F1-F12` for indexed commands. Use `[common]` for shared shortcuts, `[replay]` for playback and `[play]` for local turns. Some viewer actions such as pause also work during local play.
 - Player names, chat and third-party pack text keep their original language. A missing glyph means neither HUD font in the selected pack covers that character.
 
 ## Camera and sound on Windows
 
-The viewer saves the [camera mode](../docs/replay-viewer.md#camera-and-display) in `display.free_camera`. The replay volume slider saves `audio.replay_volume` (0–100) in `openworms.toml`. If omitted, playback starts at the master level. **PLAY** uses master volume and **Replay** restores the replay level.
+Click the game area to capture the mouse for camera control. Press Esc (the default `unlock_pointer` binding) to unlock the mouse and use the player controls. The volume slider saves `audio.replay_volume` (0–100) in `openworms.toml`, for playback and local play. If omitted, playback starts at the master level.
 
-Release the volume slider in the Escape menu to save the master level. A command-line `--volume` override lasts for that launch unless you adjust the slider.
+Release the player volume slider to save the level. A command-line `--volume` override lasts for that launch unless you adjust the slider.
 
 ## Graphics packs
 
@@ -62,7 +62,7 @@ supply live connection measurements.
 | [Gameplay shapes](../packages/ow-setup/src/stock_game_resources/geometry.rs) | Tested RopeReplay collision spans for arrows, girders and cutters. |
 | [Animation clocks](../packages/ow-setup/src/stock_game_resources/timings.rs) | Built-in timing metadata grouped by speed, wrapping and divisor. |
 | [classes.deflate](../packages/ow-setup/src/stock_terrain_geometry/legacy_indices/classes.deflate) | Ordered palette keys and logical class IDs from W:A 3.8.1 Level/Custom themes, documented in the [directory](../packages/ow-setup/src/stock_terrain_geometry/legacy_indices/directory.rs). |
-| [Web demo](../apps/web/site/demo.WAgame) | Project owner’s Demo.WAgame recording. |
+| [Startup demo](Games/demo.WAgame) | Project owner’s Demo.WAgame recording. |
 
 The timeline counters use OpenWorms vector icons on the web and simple drawing
 primitives on Windows. The desktop runtime ships the license from the pinned

@@ -6,6 +6,9 @@
 /User/openworms.toml
 /User/controls.cfg
 /User/Languages/english.lang
-/User/Games/
+/User/Games/*
+!/User/Games/demo.WAgame
 /User/SavedLevels/
 /User/Capture/
+/User/ReplayCache/
+/User/saved-replays.json

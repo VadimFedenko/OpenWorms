@@ -2,6 +2,8 @@
 //! Translate logical buttons and world coordinates into ordered simulation events.
 //! Sample once per simulation tick, including turns controlled by another player.
 //! The caller owns the clock, world, transport, and authority checks.
+//! CameraControls collects client camera input for presentation independently
+//! of the simulation event stream.
 //!
 //! A client keeps one controller for the lifetime of a match. It translates
 //! platform key codes into [GameKey] and screen coordinates into world pixels.
@@ -23,7 +25,9 @@
 //! for hot-seat play and [local_step] to apply a batch to a local round.
 #![no_std]
 extern crate alloc;
+mod camera;
 use alloc::vec::Vec;
+pub use camera::{CameraControls, CameraInput};
 use ow_sim::{RoundSimulationState, StepInput, WeaponBehaviourFlags, worms::WormState};
 use ow_types::{
     GameInputEvent as Event, TeamNumber, WeaponParameterChange as Setting, WormAddress,

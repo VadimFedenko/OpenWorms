@@ -3,7 +3,7 @@ const {text:t, detail, preferences} = globalThis.openWormsLocale;
 import {time, timeline} from './timeline.js';
 import {controls} from './controls.js';
 import {matchSound} from './sound.js';
-import {library} from './library.js';
+import {library, localData} from './library.js';
 import {connect} from './gpu.js';
 import {displaySettings} from './display.js';
 import init, {SoundFiles, canvas_shader, GraphicsSource, PendingReplay, set_viewer_language} from './openworms_web.js';
@@ -64,7 +64,7 @@ async function load(file) {
     await ready;
     file = await file;
     if (file && file.size > 32*1024*1024) throw Error(t("web.file_size"));
-    const source = file || await fetch('./demo.WAgame?v=a2709758', {cache:'no-cache'});
+    const source = file || await fetch('./User/Games/demo.WAgame', {cache:'no-cache'});
     if (!file && !source.ok) throw Error(t("web.demo_failed"));
     const bytes = new Uint8Array(await source.arrayBuffer());
     if (request !== serial) return;
@@ -121,12 +121,12 @@ const display = displaySettings(canvas.parentElement, (width, height) => {
 }, () => { dirty = true; });
 byId('hudVisible').onchange = e => {
   if (viewer && e.target.checked !== viewer.hud_visible())
-    command(v => v.dispatch_action('hud', 0, true, 0));
+    command(v => v.dispatch_action('hud', 0, true, 0, false));
 };
 for (const button of byId('settings').querySelectorAll('[data-command]')) {
   const action = button.dataset.command;
   button.onclick = () => {
-    command(v => action === 'chat' ? v.toggle_chat() : v.dispatch_action(action, 0, true, 0));
+    command(v => action === 'chat' ? v.toggle_chat() : v.dispatch_action(action, 0, true, 0, false));
     if (action === 'weapon_panel' || action === 'chat') settings(false);
   };
 }
@@ -304,6 +304,7 @@ function command(action) {
   report('');
   sound.reset();
   action(viewer);
+  display.remember(viewer);
   dirty = true;
 }
 byId('open').onclick = () => byId('file').click();
@@ -358,7 +359,10 @@ document.addEventListener('pointermove', e => {
     dirty = true;
   }
 });
-document.addEventListener('lostpointercapture', () => { chatDrag = undefined; });
+document.addEventListener('lostpointercapture', () => {
+  if (chatDrag && viewer) display.remember(viewer);
+  chatDrag = undefined;
+});
 let packRequest = 0;
 let loadedCatalog;
 let activeChoice = '';
@@ -398,9 +402,15 @@ const browserLibrary = library(async read => {
   originalGraphics = true;
   cachedSource = resource;
   return true;
+}, () => sound.folderReady(), () => {
+  if (activeChoice === 'minimal') setActiveChoice('minimal', graphicsMenu.selectedOptions[0].textContent, true);
 });
 const {resource} = browserLibrary;
 const sound = matchSound(byId('sound'),byId('volume'),()=>viewer,browserLibrary.audioReader,report,SoundFiles);
+// Restoring a folder may happen before the browser allows audio playback.
+for (const event of ['pointerdown','pointerup','keydown']) {
+  document.addEventListener(event, sound.unlock, true);
+}
 async function readCatalog() {
   const response = await fetch(new URL('catalog.json', rootGraphics));
   if (response.status === 404) return null;
@@ -453,8 +463,7 @@ function setActiveChoice(choice, name, remember) {
   if (remember) {
     preferredChoice = choice;
     try {
-      if (choice === localChoice) localStorage.removeItem('openworms.graphics');
-      else localStorage.setItem('openworms.graphics', choice);
+      localStorage.setItem('openworms.graphics', choice);
     } catch {}
   }
   showGraphicsChoices();
@@ -571,6 +580,8 @@ async function importGraphics(file, source = file.name, moduleFile) {
     if (await applyGraphics(transaction, pack) && transaction.valid()) {
       imported?.pack.free();
       imported = {pack, name: pack.name(), source};
+      localData.put('graphicsPack', {zip, data, source}).catch(error =>
+        globalThis.openWormsLocale.preferenceStatus(t('notice.preference_not_saved',{error:detail(error)})));
       pack = undefined;
       setActiveChoice(localChoice, imported.name, true);
     }
@@ -591,6 +602,28 @@ byId('packFile').onchange=e=>{
   const module=files.find(file=>/^draw\.wasm$/i.test(file.name));
   if (files.length!==2 || !manifest || !module) return report(t('web.graphics_folder_incomplete'));
   importGraphics(manifest,manifest.name,module);
+};
+async function restorePack() {
+  let pack;
+  try {
+    const saved = await localData.get('graphicsPack');
+    if (!saved) return;
+    const {zip, data, source} = saved;
+    pack = zip ? GraphicsSource.archive(data) : GraphicsSource.folder_manifest(data);
+    if (pack.programmable()) return;
+    imported = {pack, name: pack.name(), source};
+    pack = undefined;
+  } catch (error) {
+    globalThis.openWormsLocale.preferenceStatus(detail(error));
+  } finally {
+    pack?.free();
+    if (!imported && preferredChoice === localChoice) preferredChoice = undefined;
+  }
+}
+
+byId('changeFolder').onclick = () => {
+  settings(false);
+  browserLibrary.promptGame(false);
 };
 export async function start() {
   ready = init().then(wasm => { memory = wasm.memory; });
@@ -613,10 +646,14 @@ export async function start() {
     },
   });
   display.start(() => viewer);
+  const [reader] = await Promise.all([browserLibrary.restoreReader(), restorePack()]);
+  originalGraphics = !!reader;
   await load();
   if (new URLSearchParams(location.search).has('webgpu')) await enableGpu();
-  if (viewer && !originalGraphics && (!preferredChoice || preferredChoice === 'legacy') &&
-      !await browserLibrary.restoreGame())
+  if (viewer && originalGraphics) sound.folderReady();
+  if (viewer && (!preferredChoice || preferredChoice === 'legacy') && activeChoice !== 'legacy') {
+    originalGraphics = false;
     browserLibrary.promptGame(activeChoice === 'minimal');
+  }
   requestAnimationFrame(frame);
 }

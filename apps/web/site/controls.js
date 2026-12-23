@@ -10,7 +10,6 @@ const MAX_BYTES = 64 * 1024;
 const defaultStep = 250;
 
 export function controls({current, command, refresh, settings, graphics, canvas, dirty, draggingChat}) {
-  const camera = cameraControls(current, canvas, dirty, draggingChat);
   const held = new Map(), active = new Map();
   let zeroHeld = false;
   let seekStep = defaultStep;
@@ -26,12 +25,9 @@ export function controls({current, command, refresh, settings, graphics, canvas,
     const rows = new DocumentFragment();
     for (let i=0; i<hints.length; i+=3) {
       const [id,keys,sharedLabel] = hints.slice(i,i+3);
-      const label = id==='exit'
-        ? t(local?'web.help.pause_local':'web.help.settings')
-        : t('web.help.'+id) || sharedLabel;
+      if (id === 'unlock_pointer') byId('playerUnlockKey').textContent = keys;
+      const label = t('web.help.'+id) || sharedLabel;
       if (!label) continue;
-      if ((id==='pan' || id==='cursor_fast') && camera.free()) continue;
-      if (id==='free_pan' && !camera.free()) continue;
       const row = document.createElement('li');
       const code = document.createElement('kbd');
       code.innerText = keys;
@@ -47,7 +43,6 @@ export function controls({current, command, refresh, settings, graphics, canvas,
       if (key) button.append(key.cloneNode(true));
     }
   }
-  byId('cameraMode').addEventListener('change', showHints);
   function release(token) {
     const binding = held.get(token);
     if (!binding) return false;
@@ -57,33 +52,36 @@ export function controls({current, command, refresh, settings, graphics, canvas,
     if (count > 0) active.set(identity,count);
     else {
       active.delete(identity);
-      current()?.dispatch_action(binding[0],binding[1],false,seekStep);
+      current()?.dispatch_action(binding[0],binding[1],false,seekStep,false);
     }
     return true;
   }
-  function releaseAll() {
-    camera.cancel();
+  function releaseHeld() {
     held.clear();
     active.clear();
     zeroHeld = false;
     current()?.release_keys();
   }
-  function press(id, index, mode, token) {
+  function releaseAll() {
+    camera.cancel();
+    releaseHeld();
+  }
+  function press(id, index, mode, token, shift=false) {
     if (mode === 'hold') {
       if (held.has(token)) return;
       const identity = [id,index].join(':');
       const count = active.get(identity) ?? 0;
-      if (!count) current()?.dispatch_action(id,index,true,seekStep);
+      if (!count) current()?.dispatch_action(id,index,true,seekStep,shift);
       active.set(identity,count+1);
       held.set(token,[id,index]);
     } else {
-      if (id === 'open') { byId('file').click(); return; }
+      if (id === 'unlock_pointer') { camera.cancel(); return; }
+      if (id === 'open') { releaseAll(); byId('file').click(); return; }
       if (id === 'help') { settings(byId('settings').hidden || byId('controlsPane').hidden, 'controlsPane'); return; }
-      if (id === 'free_camera') { camera.toggle(); return; }
       if (id === 'graphics') { graphics(); return; }
-      if (id === 'exit' && !current()?.local()) { settings(byId('settings').hidden); return; }
-      if (id === 'take_over' || id === 'exit' || id === 'replay_shot') releaseAll();
-      command(viewer => viewer.dispatch_action(id,index,true,seekStep));
+      if (id === 'take_over') releaseAll();
+      if (id === 'replay_shot' || id === 'play_pause') releaseHeld();
+      command(viewer => viewer.dispatch_action(id,index,true,seekStep,shift));
       if (id === 'take_over') refresh();
     }
   }
@@ -93,6 +91,12 @@ export function controls({current, command, refresh, settings, graphics, canvas,
     current()?.refresh_preferences();
     showHints();
   }
+  const camera = cameraControls(current, canvas, dirty, draggingChat, locked => {
+    releaseHeld();
+    if (locked) {
+      settings(false);
+    }
+  });
   let saved;
   try { saved = localStorage.getItem(controlPref) ?? undefined; } catch {}
   try { finishBindings(saved); }
@@ -147,7 +151,7 @@ export function controls({current, command, refresh, settings, graphics, canvas,
     }
     if (!event.ctrlKey && !event.altKey && viewer.chat_height(canvas.height) !== undefined &&
         (event.key === '/' || !viewer.local() && event.key === 'Enter')) {
-      releaseAll();
+      releaseHeld();
       viewer.chat_input('/');
       dirty();
       return true;
@@ -157,6 +161,13 @@ export function controls({current, command, refresh, settings, graphics, canvas,
   document.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.isComposing || event.metaKey || event.getModifierState('AltGraph')) return;
     const target = event.target;
+    const [id,num,mode] = resolve(event,event.code);
+    if (id === 'unlock_pointer' && camera.locked()) {
+      camera.cancel();
+      event.preventDefault();
+      return;
+    }
+    current()?.flush_camera_motion();
     if (target.closest('#settings') && !target.closest('dialog[open]')) {
       if (event.key === 'Escape' && !byId('settings').hidden) {
         settings(false);
@@ -177,13 +188,13 @@ export function controls({current, command, refresh, settings, graphics, canvas,
       event.preventDefault();
       return;
     }
-    const [id,num,mode] = resolve(event,event.code);
     if (event.code === 'Digit0') zeroHeld = true;
     if (!id) return;
-    if (!event.repeat || mode === 'repeat') press(id,Number(num),mode,event.code);
+    if (!event.repeat || mode === 'repeat') press(id,Number(num),mode,event.code,event.shiftKey);
     event.preventDefault();
   });
   document.addEventListener('keyup', event => {
+    current()?.flush_camera_motion();
     if (event.code === 'Digit0') zeroHeld = false;
     if (release(event.code)) event.preventDefault();
   });
@@ -198,19 +209,19 @@ export function controls({current, command, refresh, settings, graphics, canvas,
     if (current()?.local()) command(viewer => viewer.pause(true));
   });
 
-  function onCanvas(event) { return event.target.matches('canvas'); }
+  function onCanvas(event) { return camera.locked() || event.target.matches('canvas'); }
   document.addEventListener('pointerdown', event => {
     if (!onCanvas(event) || event.defaultPrevented || event.pointerType==='touch') return;
     const code = ['PointerLeft','PointerMiddle','PointerRight'][event.button];
     if (!code) return;
     const [id,num,mode] = resolve(event,code);
     if (!id) return;
-    if (mode === 'hold') event.target.setPointerCapture(event.pointerId);
-    press(id,Number(num),mode,event.pointerId+':'+event.button);
+    if (mode === 'hold' && !camera.locked()) event.target.setPointerCapture(event.pointerId);
+    press(id,Number(num),mode,event.pointerId+':'+event.button,event.shiftKey);
     event.preventDefault();
   });
   document.addEventListener('contextmenu', event => {
-    if (onCanvas(event) && resolve(event,'PointerRight').length) event.preventDefault();
+    if (camera.locked() || onCanvas(event) && resolve(event,'PointerRight').length) event.preventDefault();
   });
   function releasePointer(event) {
     for (const token of held.keys()) {
@@ -227,9 +238,10 @@ export function controls({current, command, refresh, settings, graphics, canvas,
   document.addEventListener('pointercancel',() => releaseAll());
   document.addEventListener('wheel', event => {
     if (!onCanvas(event) || !event.deltaY || event.defaultPrevented || event.ctrlKey) return;
+    current()?.flush_camera_motion();
     const [id,num,mode] = resolve(event,event.deltaY<0?'WheelUp':'WheelDown');
     if (!id || mode === 'hold') return;
-    press(id,Number(num),mode,'wheel');
+    press(id,Number(num),mode,'wheel',event.shiftKey);
     event.preventDefault();
   },{passive:false});
 
@@ -275,6 +287,7 @@ export function controls({current, command, refresh, settings, graphics, canvas,
       showHints();
     },
     update() {
+      camera.update();
       const local = !!current()?.local();
       if (lastLocal !== local) {
         lastLocal = local;

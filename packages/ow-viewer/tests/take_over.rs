@@ -219,6 +219,36 @@ fn pinned_inventory_stays_visible_without_capturing_map_input() {
 }
 
 #[test]
+fn locked_inventory_routes_relative_motion_and_click_to_weapon_selection() {
+    let mut viewer = demo(100);
+    viewer.install(
+        ow_themes::mask_recipe::PreparedMask::from_toml(include_str!(
+            "../../../User/Mods/Graphics/Minimal/pack.toml"
+        ))
+        .unwrap(),
+    );
+    assert!(viewer.take_over());
+    viewer.adapt_view(1280, 720);
+    viewer.set_pointer_locked(true);
+    viewer.toggle_inventory();
+    viewer.draw_window(1280, 720, 65536);
+    let center = viewer.viewport().center;
+    let (x, y) = viewer.locked_inventory_cursor().unwrap();
+    assert!(viewer.weapon_panel_contains(x, y));
+    viewer.camera_motion(1170 - x, 646 - y, 1);
+    assert!(viewer.relative_click());
+    assert!(!viewer.weapon_panel_active());
+    assert_eq!(viewer.viewport().center, center);
+    step(&mut viewer, 1);
+    assert_eq!(
+        viewer.world().state().team(1).unwrap().selected_weapon_id,
+        58
+    );
+    assert!(viewer.locked_inventory_cursor().is_none());
+    viewer.set_pointer_locked(false);
+}
+
+#[test]
 fn pinned_inventory_survives_actions_and_turn_handoff() {
     let mut viewer = demo(480);
     assert!(viewer.take_over());
@@ -1036,65 +1066,29 @@ fn home_recovers_from_manual_navigation_without_playing_or_seeking() {
 }
 
 #[test]
-fn grabbing_requires_an_active_drag() {
-    use ow_viewer::CameraInput;
+fn locked_pointer_pans_in_the_same_direction_and_unlock_stops_motion() {
     let mut viewer = demo(100);
     viewer.adapt_view(640, 360);
     viewer.clock_mut().pause(true);
     let at = viewer.position();
     let start = viewer.viewport().center;
-    let dx = if start.0 > 800 { 64 } else { -64 };
-    assert!(!viewer.camera_grab_pan(CameraInput::default(), dx, 0));
+    let dx = if start.0 > 800 { -64 } else { 64 };
+    viewer.camera_motion(dx, 0, 1);
+    viewer.ease_camera(Duration::from_secs(1));
     assert_eq!(viewer.viewport().center, start);
 
-    let drag = CameraInput {
-        dragging: true,
-        ..Default::default()
-    };
-    assert!(viewer.camera_grab_pan(drag, dx, 0));
+    viewer.set_pointer_locked(true);
+    viewer.camera_pan_button(true);
+    viewer.camera_motion(dx, 0, 1);
+    viewer.ease_camera(Duration::from_secs(1));
     let moved = viewer.viewport().center;
-    assert_ne!(moved, start);
+    assert_eq!((moved.0 - start.0).signum(), dx.signum());
 
-    let locked = CameraInput {
-        scroll_lock: true,
-        drag_only: true,
-        ..Default::default()
-    };
-    assert!(!viewer.camera_grab_pan(locked, dx, 0));
+    viewer.camera_motion(dx, 0, 1);
+    viewer.set_pointer_locked(false);
     viewer.ease_camera(Duration::from_secs(1));
     assert_eq!(viewer.viewport().center, moved);
-
-    let home = CameraInput {
-        home: true,
-        ..Default::default()
-    };
-    assert!(!viewer.camera_grab_pan(home, dx, 0));
-    viewer.ease_camera(Duration::from_secs(1));
-    assert_ne!(viewer.viewport().center, moved);
     assert_eq!(viewer.position(), at);
-}
-
-#[test]
-fn grabbing_the_map_keeps_the_world_under_the_dragged_pointer() {
-    use ow_viewer::CameraInput;
-    let mut viewer = demo(100);
-    viewer.adapt_view(640, 360);
-    viewer.clock_mut().pause(true);
-    let before = viewer.viewport();
-    let pointer = (320, 180);
-    let world = before.world(pointer.0, pointer.1);
-    let dx = if before.center.0 > 800 { 64 } else { -64 };
-    let input = CameraInput {
-        dragging: true,
-        ..Default::default()
-    };
-    assert!(viewer.camera_grab_pan(input, dx, 0));
-    let after = viewer.viewport();
-    assert_eq!((after.center.0 - before.center.0).signum(), -dx.signum());
-    let held = after.world(pointer.0 + dx, pointer.1);
-    assert!((held.0 - world.0).abs() <= 1);
-    assert_eq!(held.1, world.1);
-    assert!(!viewer.ease_camera(Duration::from_secs(1)));
 }
 
 #[test]

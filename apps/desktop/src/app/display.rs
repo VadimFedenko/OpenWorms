@@ -96,17 +96,10 @@ impl Session {
         let delta = now.duration_since(self.last);
         self.last = now;
         self.screen_redraw_pending |= self.playback.ease_camera(delta);
-        if self.free_camera && window.foreground() {
-            let (w, h) = window.size();
-            if let Some((x, y)) = self.free_map_pointer(w, h - TOOLBAR_HEIGHT_PX) {
-                self.playback.game_pointer(x, y, false);
-            }
-        }
         if self.help
-            || (self.menu.open && self.playback.playing_locally())
             || self.playback.failed().is_some()
             || (self.playback.ended() && self.playback.target().is_none())
-            || matches!(self.drag, Some(CameraDrag::Scrub))
+            || matches!(self.drag, Some(PlayerDrag::Scrub))
         {
             return;
         }
@@ -160,7 +153,7 @@ impl Session {
 
     pub(super) fn draw(&mut self, window: &mut Window, w: i32, top: i32) {
         let at = self.playback.position();
-        let preview_replay_frame = if matches!(self.drag, Some(CameraDrag::Scrub)) {
+        let preview_replay_frame = if matches!(self.drag, Some(PlayerDrag::Scrub)) {
             Some(
                 self.version_badge
                     .scrub(self.mouse.0, w, self.timeline_steps),
@@ -185,16 +178,16 @@ impl Session {
             )
         });
         let graphics_name = self.playback.graphics_name().map(str::to_owned);
-        self.prepare_menu(w, top);
         let (x, y) = self.mouse;
-        self.playback.set_inventory_pointer(
-            (self.popup.is_none()
-                && !self.menu.open
-                && !self.help
-                && (0..w).contains(&x)
-                && (0..top).contains(&y))
-            .then_some((x, y)),
-        );
+        if !self.playback.pointer_locked() {
+            self.playback.set_inventory_pointer(
+                (self.popup.is_none()
+                    && !self.help
+                    && (0..w).contains(&x)
+                    && (0..top).contains(&y))
+                .then_some((x, y)),
+            );
+        }
         let local = self.playback.playing_locally();
         let local_status = local.then(|| {
             let state = self.playback.world().state();
@@ -224,7 +217,8 @@ impl Session {
             playback_paused: self.playback.clock().playback_paused(),
             ended: self.playback.ended(),
             speed: self.playback.clock().rate(),
-            free_camera: self.free_camera,
+            pointer_locked: self.playback.pointer_locked(),
+            inventory_cursor: self.playback.locked_inventory_cursor(),
             graphics_name: graphics_name
                 .as_deref()
                 .unwrap_or_else(|| self.language.text("toolbar.graphics")),
@@ -236,7 +230,7 @@ impl Session {
                 self.timeline_steps,
                 &self.language,
             ),
-            volume: self.menu.replay_volume,
+            volume: self.volume.level,
             popup: self.popup.as_ref(),
             help: self.help,
             help_scroll: self.help_scroll,
@@ -259,7 +253,9 @@ impl Session {
             },
             mouse: self.mouse,
         };
-        let overlay = controls.help
+        let overlay = self.library.active()
+            || controls.inventory_cursor.is_some()
+            || controls.help
             || !controls.viewer_notice.is_empty()
             || self.popup.is_some()
             || (top..top + TOOLBAR_HEIGHT_PX).contains(&controls.mouse.1);
@@ -272,12 +268,18 @@ impl Session {
             65536
         };
         if let Some((pixels, source)) = self.program_pixels() {
-            window.present(pixels, source, top, overlay, |dc| controls.draw(dc));
+            window.present(pixels, source, top, overlay, |dc| {
+                controls.draw(dc);
+                self.library.paint(dc, w, top + TOOLBAR_HEIGHT_PX);
+            });
             self.screen_redraw_pending = false;
             return;
         }
         if graphics_name.is_none() {
-            window.present(&[0], (1, 1), top, true, |dc| controls.draw(dc));
+            window.present(&[0], (1, 1), top, true, |dc| {
+                controls.draw(dc);
+                self.library.paint(dc, w, top + TOOLBAR_HEIGHT_PX);
+            });
         } else if !window.present_gpu(
             top,
             overlay,
@@ -290,12 +292,18 @@ impl Session {
                     canvas,
                 )
             },
-            |dc| controls.draw(dc),
+            |dc| {
+                controls.draw(dc);
+                self.library.paint(dc, w, top + TOOLBAR_HEIGHT_PX);
+            },
         ) {
             let (pixels, source) = self
                 .playback
                 .draw_window(w as usize, top as usize, fraction);
-            window.present(pixels, source, top, overlay, |dc| controls.draw(dc));
+            window.present(pixels, source, top, overlay, |dc| {
+                controls.draw(dc);
+                self.library.paint(dc, w, top + TOOLBAR_HEIGHT_PX);
+            });
         }
         self.screen_redraw_pending = false;
     }

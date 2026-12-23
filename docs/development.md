@@ -17,7 +17,7 @@ Use an x64 MSVC Developer PowerShell with Python on the path. Set `--windows-sdk
 
 ```powershell
 python apps/desktop/build-desktop.py dist/desktop --windows-sdk C:/path/to/wasmtime-v51.0.0-x86_64-windows-c-api.zip
-& dist/desktop/openworms.exe apps/web/site/demo.WAgame
+& dist/desktop/openworms.exe
 ```
 
 To use your installation, append `--game "D:\Games\Worms Armageddon" --graphics legacy` to the viewer command. Add `--no-sound` for silent playback. The package includes the viewer, default user files and the [graphics helper](../apps/desktop/graphics-runtime/README.md). Players do not need the SDK.
@@ -39,7 +39,7 @@ Append `?webgpu` to the local viewer URL to test WebGPU.
 
 ## Replay limits and diagnostics
 
-The [CLI](../apps/cli/src/main.rs) accepts `openworms-cli [--large] REPLAY [POSITION MAP.png]`. The position is a replay step count. For example, `openworms-cli apps/web/site/demo.WAgame 0 opening.png` saves the initial terrain. The CLI refuses to overwrite a file or export past the end of the recording. It has no game-folder option for maps referenced by name.
+The [CLI](../apps/cli/src/main.rs) accepts `openworms-cli [--large] REPLAY [POSITION MAP.png]`. The position is a replay step count. For example, `openworms-cli User/Games/demo.WAgame 0 opening.png` saves the initial terrain. The CLI refuses to overwrite a file or export past the end of the recording. It has no game-folder option for maps referenced by name.
 
 The [reader limits](../packages/ow-formats/src/replay.rs) apply to each recording.
 
@@ -63,7 +63,7 @@ Use `ReplayLimits::read` and `ReplayLimits::parse` to enforce a host profile bef
 
 ## Checks and packaging
 
-The [checks workflow](../.github/workflows/check.yml) runs formatting, Clippy, rustdoc with warnings denied, tests, a CLI smoke test and the static web build. Clippy, rustdoc and the automatic Rust test run exclude the desktop crate. The [smoke test recording](../tests/fixtures/quartz-slate.WAgame) is a synthetic test fixture that runs to position 1600. It is separate from the [web demo](../apps/web/site/demo.WAgame). For broader regression testing, local recordings and CLI and Wasm checks live in the separate ReplayChecks workspace. Builds and CI work without it.
+The [checks workflow](../.github/workflows/check.yml) runs formatting, Clippy, rustdoc with warnings denied, tests, a CLI smoke test and the static web build. Clippy, rustdoc and the automatic Rust test run exclude the desktop crate. The [smoke test recording](../tests/fixtures/quartz-slate.WAgame) is a synthetic test fixture that runs to position 1600. It is separate from the [web demo](../User/Games/demo.WAgame). For broader regression testing, local recordings and CLI and Wasm checks live in the separate ReplayChecks workspace. Builds and CI work without it.
 
 After checks pass, pushes to `main` publish `dist/viewer` to [GitHub Pages](https://vadimfedenko.github.io/OpenWorms/). Keep **Settings → Pages → Source** set to **GitHub Actions**. Review the [asset inventory](../User/README.md#data-bundled-in-the-executables-and-site) before adding data to the public build.
 

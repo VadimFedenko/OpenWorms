@@ -1,12 +1,14 @@
 # ReplayViewer
 
-[Open the web viewer](https://vadimfedenko.github.io/OpenWorms/) and drop a `.WAgame` file onto the player or click **Open** beside **PLAY**. The demo loads automatically. Click the spinner to cancel loading a replay.
+[Open the web viewer](https://vadimfedenko.github.io/OpenWorms/) and drop a `.WAgame` file onto the player or click **Open** beside **PLAY**. The web and Windows viewers load `User/Games/demo.WAgame` automatically. Passing a replay to `openworms.exe` opens that file directly. Click the spinner to cancel loading a replay.
 
 ## Connect your game folder
 
 Choose **Continue with Minimal** to start without artwork. For **Legacy**, drop your W:A folder or its `Data` subfolder onto the startup dialog. Some browsers also offer **Choose game folder**. Use the full installation for custom voices or if an older recording asks for a map by name.
 
-You can switch to Legacy later. The browser reads the files it needs locally and can reuse the folder after a reload if it still has permission. Click the speaker or raise the volume to enable audio. The web player starts muted and remembers the last nonzero level across replay and local play.
+The viewer remembers Minimal or Legacy in this browser profile. It reopens the folder when permitted and caches only the game files it reads in IndexedDB. If permission expires, the viewer can still use cached files. For missing maps, artwork or voices, or to change installations, open settings and select **Choose game folder**. Clearing site data removes the cache and preferences.
+
+The viewer saves display settings, playback speed, chat and inventory preferences, controls, language, volume and mute state locally. Imported graphics packs are saved unless they contain executable code. Sound starts at 30% by default. If the browser blocks playback, click or press a key to start audio.
 
 ## Find a turn
 
@@ -16,7 +18,7 @@ You can switch to Legacy later. The browser reads the files it needs locally and
 
 ## Camera and display
 
-In **Free** mode, drag the terrain with the middle mouse button, even while paused. **Classic** follows the pointer inside the game area and supports left-button dragging. The browser leaves the cursor unrestricted. On Windows, click **Camera** or **Graphics** to cycle options, or use the arrow beside each button to pick from a list.
+Click the game area to capture the mouse. Move the mouse to scroll the camera. The player controls are covered while the mouse is captured. Press **Esc** (the default `unlock_pointer` shortcut) to unlock the mouse and use the timeline or player controls. The browser also supports its own Escape gesture for exiting mouse capture. This works in the Windows and browser viewers, including while paused. Hold the left or middle mouse button in a replay (middle button in local play) to override automatic camera following. Shift and the middle button accelerate movement.
 
 In the browser, **Settings → Display** lets you scale the HUD separately from camera zoom. The viewer shrinks it to leave room for the inventory and restores your preference when space permits. Try 75% or 50% resolution on slower devices. The frame is limited to 4096 pixels per side and 3840 × 2160 pixels in total. Resolution, HUD size and scenery detail stay in this browser.
 
@@ -38,19 +40,17 @@ On touchscreens use the on-screen controls. The table lists the [Windows default
 | Use a weapon while roping | Enter uses the weapon. Space detaches. |
 | Help and full screen | F1 and F11 during replay. Ctrl+H and Alt+Enter during local play. |
 
-Ctrl+right-click pins or unpins the inventory across actions and turns. Right-click still toggles selection. In Free mode you can grab the landscape to leave selection and pan while the panel stays visible.
+Ctrl+right-click pins or unpins the inventory across actions and turns. Right-click still toggles selection. While the mouse is captured, the inventory has its own visible cursor.
 
 Clicking **Replay** discards your local turns and returns to the recording paused where you took over. Closing the viewer or opening a new file also discards those turns. The recording itself stays unchanged.
 
-## Windows game menu
-
-Escape opens the menu and suspends local play. Press Escape again or click outside to dismiss it. The menu shows team names, wins at the start of the round and the win target. **Minimize Game** keeps the replay open. **Quit The Game** exits. Losing window focus pauses the game.
+The player toolbar provides playback controls and volume in both replay and local play. Losing window focus releases the mouse and pauses local play.
 
 ## Replay chat
 
 Page Down opens the chat and Page Up hides it. Ctrl+Up and Ctrl+Down adjust its fixed height one row at a time. You can also drag the lower edge. Ctrl+Page Down pins the chat open. Ctrl+Page Up releases it.
 
-With chat open, press Enter during replay or type `/` during local play to start a slash command. Type `ex name` or `ignore name` to hide public messages from a player, and `inc name` or `unignore name` to restore them. Omit the name to change everyone. Enter applies the command and Escape cancels it. Ctrl+F1 through Ctrl+F7 toggle individual players. These filters survive seeking within the same recording.
+With chat open, press Enter during replay or type `/` during local play to start a slash command. Type `ex name` or `ignore name` to hide public messages from a player, and `inc name` or `unignore name` to restore them. Omit the name to change everyone. Enter applies the command. Escape unlocks captured mouse input, and Escape with the mouse unlocked cancels the command. Ctrl+F1 through Ctrl+F7 toggle individual players. These filters survive seeking within the same recording.
 
 Anonymous messages appear in yellow brackets. Alliance messages use the alliance colour. When the recorded local player is outside the alliance, only `*Whisper*` appears. Replay viewing does not send messages or activate away mode.
 

@@ -242,7 +242,7 @@ impl<
         self.live.as_deref_mut()
     }
 
-    /// Queue a menu command on the local fork only. A shot review is read-only.
+    /// Queue a round-end request on the local fork only. A shot review is read-only.
     pub fn request_round_end(&mut self, draw: bool) -> bool {
         if self.reviewing_shot() || self.ended || self.failed.is_some() {
             return false;
@@ -316,6 +316,54 @@ impl<
             .is_some_and(|[left, top, right, bottom]| {
                 (left..right).contains(&x) && (top..bottom).contains(&y)
             })
+    }
+
+    fn inventory_cursor_bounds(&self) -> Option<[i32; 4]> {
+        let [l, t, r, b] = self.hud_feedback().inventory_bounds?;
+        let (w, h) = self.hud_size();
+        let view = self.viewport();
+        let edge = |x: i32, src: usize, dst: usize| {
+            let src = src.max(1) as i64;
+            ((i64::from(x).clamp(0, src) * dst as i64 + src - 1) / src) as i32
+        };
+        let bounds = [
+            edge(l, w, view.width),
+            edge(t, h, view.height),
+            edge(r, w, view.width),
+            edge(b, h, view.height),
+        ];
+        (bounds[0] < bounds[2] && bounds[1] < bounds[3]).then_some(bounds)
+    }
+
+    pub(super) fn limit_inventory_cursor(&self, (x, y): (i32, i32)) -> (i32, i32) {
+        self.inventory_cursor_bounds()
+            .map_or((x, y), |[l, t, r, b]| {
+                (x.clamp(l, r - 1), y.clamp(t, b - 1))
+            })
+    }
+
+    /// Relative mouse capture also drives the on-screen inventory cursor.
+    pub fn locked_inventory_cursor(&self) -> Option<(i32, i32)> {
+        if !self.pointer_locked() || !self.weapon_panel_active() {
+            return None;
+        }
+        let [l, t, r, b] = self.inventory_cursor_bounds()?;
+        Some(
+            self.limit_inventory_cursor(
+                self.inventory_pointer.unwrap_or(((l + r) / 2, (t + b) / 2)),
+            ),
+        )
+    }
+
+    pub fn relative_click(&mut self) -> bool {
+        self.flush_camera_motion();
+        if self.weapon_panel_active() {
+            if let Some((x, y)) = self.locked_inventory_cursor() {
+                self.game_pointer(x, y, true);
+            }
+            return true;
+        }
+        self.game_motion(0, 0, true)
     }
 
     /// Queue the same local cursor input as a mouse move. Replay state is read-only.

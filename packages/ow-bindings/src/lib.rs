@@ -162,6 +162,7 @@ macro_rules! commands {
 }
 
 commands! {
+    UnlockPointer => "unlock_pointer",
     TakeOver => "take_over",
     MoveLeft => "move_left",
     MoveRight => "move_right",
@@ -202,7 +203,6 @@ commands! {
     LockWorm => "lock_worm",
     CameraFollow => "camera_follow",
     CameraLock => "camera_lock",
-    FreeCamera => "free_camera",
     CursorFast => "cursor_fast",
     Screenshot => "screenshot",
     Mapshot => "mapshot",
@@ -226,13 +226,11 @@ commands! {
     ZoomIn => "zoom_in",
     ZoomOut => "zoom_out",
     Pan => "pan",
-    FreePan => "free_pan",
     ImportGraphics => "import_graphics",
     Fullscreen => "fullscreen",
     Open => "open",
     SaveMap => "save_map",
     Help => "help",
-    Exit => "exit",
 }
 
 impl Command {
@@ -243,7 +241,6 @@ impl Command {
             Self::MoveLeft => "help.action.walk_left",
             Self::MoveRight => "help.action.walk_right",
             Self::LockWorm => "help.action.follow_lock",
-            Self::FreeCamera => "help.action.toggle_free_camera",
             _ => return format!("help.action.{}", self.key()),
         }
         .to_owned()
@@ -289,12 +286,9 @@ impl Binding {
                     || matches!(
                         self.action,
                         Command::PlayPause
-                            | Command::Exit
                             | Command::Graphics
                             | Command::Hud
                             | Command::Interpolation
-                            | Command::Pan
-                            | Command::FreePan
                             | Command::ImportGraphics
                             | Command::Open
                             | Command::SaveMap
@@ -451,22 +445,12 @@ impl Bindings {
     fn parse(source: &str) -> Result<Self, BindingError> {
         let mut entries = Vec::<Binding>::new();
         let mut scope = None;
-        let mut legacy_game = false;
         for (index, line) in source.trim_start_matches('\u{feff}').lines().enumerate() {
             let invalid = || BindingError::Syntax { line: index + 1 };
             let line = line.trim();
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
-            // A legacy controls file may still contain unused live-game bindings.
-            if line == "[game]" {
-                legacy_game = true;
-                continue;
-            }
-            if legacy_game && !matches!(line, "[common]" | "[replay]" | "[play]") {
-                continue;
-            }
-            legacy_game = false;
             scope = match line {
                 "[common]" => Some(Scope::Common),
                 "[play]" => Some(Scope::Play),
@@ -474,9 +458,6 @@ impl Bindings {
                 _ => {
                     let scope = scope.ok_or_else(invalid)?;
                     let (action, keys) = line.split_once('=').ok_or_else(invalid)?;
-                    if action.trim() == "overview" {
-                        continue;
-                    } // Retired viewer shortcut.
                     let action = Command::parse(action.trim()).ok_or_else(invalid)?;
                     let keys = keys.trim();
                     let chords = alternatives(keys).ok_or_else(invalid)?;
@@ -532,15 +513,13 @@ impl Bindings {
 
     fn validate(&self) -> Result<(), BindingError> {
         for local in [false, true] {
-            let mut classic = HashMap::new();
-            let mut free = HashMap::new();
+            let mut assigned = HashMap::new();
             for entry in self.entries.iter().filter(|e| e.active(local)) {
                 let action = entry.action;
                 for &chord in &entry.chords {
                     let suitable = match action {
-                        Command::Pan | Command::FreePan => chord.pointer_button(),
-                        Command::Exit
-                        | Command::FreeCamera
+                        Command::Pan => chord.pointer_button(),
+                        Command::UnlockPointer
                         | Command::ImportGraphics
                         | Command::Open
                         | Command::Minimize
@@ -567,17 +546,19 @@ impl Bindings {
                     if action == Command::CursorFast {
                         continue;
                     }
-                    for (map, in_other_camera) in
-                        [(&mut classic, Command::FreePan), (&mut free, Command::Pan)]
+                    if chord.key() == VK_ESCAPE
+                        && chord.modifiers == 0
+                        && action != Command::UnlockPointer
                     {
-                        if action != in_other_camera
-                            && let Some(first) = map.insert(chord, action.key())
-                        {
-                            return Err(BindingError::Conflict {
-                                first,
-                                second: action.key(),
-                            });
-                        }
+                        return Err(BindingError::EventType {
+                            action: action.key(),
+                        });
+                    }
+                    if let Some(first) = assigned.insert(chord, action.key()) {
+                        return Err(BindingError::Conflict {
+                            first,
+                            second: action.key(),
+                        });
                     }
                 }
             }
@@ -597,9 +578,7 @@ impl Bindings {
         let lookup = |chord| {
             self.entries
                 .iter()
-                .filter(|e| {
-                    e.active(local) && !matches!(e.action, Command::CursorFast | Command::FreePan)
-                })
+                .filter(|e| e.active(local) && e.action != Command::CursorFast)
                 .find_map(|entry| {
                     entry
                         .chords
@@ -641,8 +620,8 @@ impl Bindings {
             .map(|entry| (entry.action.key(), entry.keys.as_str()))
     }
 
-    pub fn pan(&self, mut chord: Chord) -> bool {
-        if let Some((action, _)) = self.replay(chord) {
+    pub fn pan(&self, mut chord: Chord, local: bool) -> bool {
+        if let Some((action, _)) = self.resolve(chord, local) {
             return action == Command::Pan;
         }
         // Ctrl may still be down from Ctrl+Home when the player starts dragging.
@@ -663,20 +642,8 @@ impl Bindings {
                 };
             }
         }
-        self.replay(chord)
+        self.resolve(chord, local)
             .is_some_and(|(action, _)| action == Command::Pan)
-    }
-
-    pub fn free_pan(&self, chord: Chord) -> bool {
-        self.entries
-            .iter()
-            .find(|e| e.action == Command::FreePan)
-            .is_some_and(|e| {
-                e.chords.iter().any(|candidate| {
-                    candidate.key == chord.key
-                        && chord.modifiers & candidate.modifiers == candidate.modifiers
-                })
-            })
     }
 
     pub fn cursor_multiplier(&self, down: impl Fn(u16) -> bool) -> i32 {
@@ -876,7 +843,52 @@ mod tests {
     }
 
     #[test]
-    fn invalid_event_classes_and_mode_collisions_are_rejected() {
+    fn unlock_pointer_uses_the_configured_binding_and_localized_key_label() {
+        let defaults = Bindings::from_source(None).unwrap();
+        let changed = Bindings::from_source(Some("[common]\nunlock_pointer = U")).unwrap();
+        let escape = chords("Escape").unwrap()[0];
+        let custom = chords("U").unwrap()[0];
+        let language = Language::from_source(
+            "control_key.escape=Échap\ntoolbar.pointer_unlock=· Commandes du lecteur",
+        )
+        .unwrap();
+        for local in [false, true] {
+            assert_eq!(
+                defaults.resolve(escape, local),
+                Some((Command::UnlockPointer, 0))
+            );
+            assert_eq!(
+                changed.resolve(custom, local),
+                Some((Command::UnlockPointer, 0))
+            );
+            assert_eq!(changed.resolve(escape, local), None);
+            assert_eq!(
+                defaults
+                    .display_hint(Command::UnlockPointer, local, Language::english())
+                    .as_deref(),
+                Some("Esc")
+            );
+            assert_eq!(
+                defaults
+                    .display_hint(Command::UnlockPointer, local, &language)
+                    .as_deref(),
+                Some("Échap")
+            );
+            assert_eq!(
+                changed
+                    .display_hint(Command::UnlockPointer, local, &language)
+                    .as_deref(),
+                Some("U")
+            );
+        }
+        assert_eq!(
+            language.text("toolbar.pointer_unlock"),
+            "· Commandes du lecteur"
+        );
+    }
+
+    #[test]
+    fn invalid_event_classes_and_conflicting_bindings_are_rejected() {
         for (src, action) in [
             ("[replay]\npan = B", "pan"),
             ("[common]\ncursor_fast = Wheel Up", "cursor_fast"),
@@ -892,7 +904,8 @@ mod tests {
             Bindings::from_source(Some(repeated)),
             Err(BindingError::Conflict { .. })
         ));
-        assert!(Bindings::from_source(Some("[game]\nunknown = B")).is_ok());
+        assert!(Bindings::from_source(Some("[game]\nunknown = B")).is_err());
+        assert!(Bindings::from_source(Some("[common]\nunknown = B")).is_err());
     }
 
     #[test]
@@ -910,10 +923,12 @@ mod tests {
     fn holding_ctrl_after_home_still_allows_dragging() {
         let bindings = Bindings::from_source(None).unwrap();
         for modifiers in [CTRL, CTRL | SHIFT] {
-            assert!(bindings.pan(Chord {
+            let chord = Chord {
                 key: VK_LBUTTON,
-                modifiers
-            }));
+                modifiers,
+            };
+            assert!(bindings.pan(chord, false));
+            assert!(!bindings.pan(chord, true));
         }
     }
 
@@ -941,7 +956,6 @@ mod tests {
             ("Ctrl + Home", LockWorm),
             ("Scroll Lock", CameraFollow),
             ("Ctrl + Scroll Lock", CameraLock),
-            ("Ctrl + F", FreeCamera),
             ("Page Down", ChatShow),
             ("Page Up", ChatHide),
             ("Ctrl + Up", ChatShrink),
@@ -1007,15 +1021,19 @@ mod tests {
     }
 
     #[test]
-    fn free_camera_only_grabs_with_middle_button() {
+    fn left_drag_is_reserved_for_replays() {
         let bindings = Bindings::from_source(None).unwrap();
-        assert!(!bindings.free_pan(chords("Left Mouse Button").unwrap()[0]));
-        for chord in ["Middle Mouse Button", "Ctrl + Middle Mouse Button"] {
-            assert!(bindings.free_pan(chords(chord).unwrap()[0]));
+        for local in [false, true] {
+            for (name, expected) in [
+                ("Left Mouse Button", !local),
+                ("Middle Mouse Button", true),
+                ("Ctrl + Middle Mouse Button", true),
+                ("Right Mouse Button", false),
+            ] {
+                let chord = chords(name).unwrap()[0];
+                assert_eq!(bindings.pan(chord, local), expected);
+            }
         }
-        assert!(!bindings.free_pan(chords("Right Mouse Button").unwrap()[0]));
-        assert!(bindings.pan(chords("Left Mouse Button").unwrap()[0]));
-        assert!(!bindings.pan(chords("Middle Mouse Button").unwrap()[0]));
         assert_eq!(bindings.cursor_multiplier(|k| k == VK_MBUTTON), 4);
     }
 }

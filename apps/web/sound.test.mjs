@@ -5,15 +5,18 @@ import assert from 'node:assert/strict';
 globalThis.openWormsLocale = {text:key=>key, detail:String};
 const {matchSound} = await import('./site/sound.js');
 
-function player(read = async () => null) {
-  const values = new Map([['openworms.replayVolume','62']]);
+function player(read = async () => null, saved = '62', blocked = false, values = new Map([['openworms.replayVolume',saved]])) {
   globalThis.localStorage = {getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
   const gain = {gain:{},connect(){}};
   globalThis.BaseAudioContext = class {
     get audioWorklet() { return {addModule:async()=>{}}; }
   };
   globalThis.AudioContext = class extends BaseAudioContext {
-    async resume() { this.state='running'; }
+    async resume() {
+      this.state=blocked?'suspended':'running';
+      blocked=false;
+      this.onstatechange();
+    }
     async close() { this.state='closed'; }
     createGain() { return gain; }
   };
@@ -38,6 +41,30 @@ function player(read = async () => null) {
     return slider.oninput();
   }};
 }
+
+test('connecting a folder enables 30% by default and respects saved levels', async () => {
+  for (const [saved,expected] of [[null,30],['62',62]]) {
+    const {sound,viewer,slider,gain,button}=player(undefined,saved);
+    await sound.folderReady();
+    assert.equal(viewer.starts,1);
+    assert.equal(slider.value,String(expected));
+    assert.equal(gain.gain.value,expected/100);
+    assert.equal(button.on,true);
+    button.onclick();
+    await sound.folderReady();
+    assert.equal(button.on,false);
+  }
+});
+
+test('a gesture unlocks preloaded audio without reading the files again', async () => {
+  const {sound,viewer,button,gain}=player(undefined,null,true);
+  await sound.folderReady();
+  assert.equal(button.on,false);
+  sound.unlock();
+  assert.equal(button.on,true);
+  assert.equal(viewer.starts,1);
+  assert.equal(gain.gain.value,0.3);
+});
 
 test('speaker, PLAY volume, zero and replay replacement agree', async () => {
   const {button,slider,viewer,sound,gain,adjust}=player();
@@ -94,4 +121,17 @@ test('failed file access leaves both controls usable for a retry', async () => {
   await button.onclick();
   assert.equal(slider.value,'40');
   assert.equal(button.on,true);
+});
+
+test('mute survives a fresh player and keeps the previous volume', async () => {
+  const values = new Map();
+  const first = player(undefined,null,false,values);
+  await first.adjust(47);
+  first.button.onclick();
+  const next = player(undefined,null,false,values);
+  await next.sound.folderReady();
+  assert.equal(next.viewer.starts,0);
+  await next.button.onclick();
+  assert.equal(next.slider.value,'47');
+  assert.equal(values.get('openworms.muted'),'false');
 });

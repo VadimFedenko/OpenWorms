@@ -99,6 +99,9 @@ def main():
         "globalThis.openWormsEnglish = " + json.dumps(english) + ";\n",
         encoding="utf-8",
     )
+    demo = Path("User/Games/demo.WAgame")
+    (output / demo.parent).mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ROOT / demo, output / demo)
     ship_graphics(output)
     runtime = ROOT / "apps/desktop/graphics-runtime/build-runtime.py"
     subprocess.run([sys.executable, "-B", runtime, "web", output / "graphics-runtime"], check=True)

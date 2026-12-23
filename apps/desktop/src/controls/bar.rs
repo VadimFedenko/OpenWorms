@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: 0BSD
 use super::*;
 use Action::*;
-use ow_viewer::{CAMERA_MODES, camera_name, timeline::Timeline};
+use ow_viewer::timeline::Timeline;
 use windows_sys::w;
 
-const BORDER: u32 = 0x293853;
-const GOLD: u32 = 0xe6bb69;
+const BORDER: u32 = 0x383b46;
 const ROW: i32 = 30;
 
 pub struct Popup {
@@ -34,26 +33,8 @@ impl Popup {
             anchor: GraphicsPackChoice,
         }
     }
-    pub fn camera(lang: &ow_scene::Language, active: bool) -> Self {
-        let items = CAMERA_MODES
-            .into_iter()
-            .map(|free| {
-                let mark = if active == free { "\u{2713}  " } else { "" };
-                (
-                    ChooseCamera(free),
-                    format!("{mark}{}", lang.text(camera_name(free))),
-                )
-            })
-            .collect();
-        Self {
-            items,
-            first: 0,
-            anchor: FreeCamera,
-        }
-    }
-
     fn bounds(&self, w: i32) -> (i32, i32) {
-        let width = if self.anchor == FreeCamera { 152 } else { 274 }.min(w - 16);
+        let width = 274.min(w - 16);
         let right = buttons(w, false)
             .into_iter()
             .find(|b| b.0 == self.anchor)
@@ -184,7 +165,7 @@ pub fn volume_at(w: i32, x: i32) -> u32 {
 fn buttons(w: i32, local: bool) -> Vec<(Action, i32, i32)> {
     let (left, len) = volume(w);
     let mut items = if local {
-        vec![(Play, 12, 34)]
+        vec![(Play, 12, 34), (Mute, left - 32, 28)]
     } else if w < 460 {
         vec![
             (SeekBackward, 0, 24),
@@ -207,28 +188,24 @@ fn buttons(w: i32, local: bool) -> Vec<(Action, i32, i32)> {
         left + len + if w >= 740 { 20 } else { 7 }
     };
     let speed_width = if w < 460 { 32 } else { 40 };
+    if !compact {
+        items.push((Volume, left - 4, len + 8));
+    }
     if !local {
-        if !compact {
-            items.push((Volume, left - 4, len + 8));
-        }
         items.push((Speed, speed_x, speed_width));
     }
     let take = if w >= 530 { 84 } else { 34 };
     let gear = w - if w >= 460 { 44 } else { 33 };
-    let open = if w >= 530 { 62 } else { 30 };
+    let open = if w >= 620 { 96 } else { 30 };
     let gap = if compact { 2 } else { 6 };
     let speed_end = speed_x + speed_width;
-    let available = (gear - speed_end - open - take - 5 * gap).clamp(60, 332);
-    let camera_width = (available / 2).min(156);
-    let pack = available - camera_width;
-    let camera = gear - camera_width - gap;
-    let graphics = camera - pack - gap;
+    let pack = (gear - speed_end - open - take - 4 * gap).clamp(60, 176);
+    let graphics = gear - pack - gap;
     let play = graphics - take - gap;
     items.extend([
-        (Open, play - open - gap, open),
+        (Browse, play - open - gap, open),
         (TakeOver, play, take),
         (GraphicsPackChoice, graphics, pack),
-        (FreeCamera, camera, camera_width),
         (Settings, gear, 32),
     ]);
     items
@@ -240,7 +217,6 @@ fn arrow_width(width: i32) -> i32 {
 fn menu_for(action: Action) -> Option<Action> {
     match action {
         GraphicsPackChoice => Some(GraphicsMenu),
-        FreeCamera => Some(CameraMenu),
         _ => None,
     }
 }
@@ -261,7 +237,7 @@ pub fn toolbar_action_at([x, y]: [i32; 2], w: i32, t: i32, local: bool) -> Optio
         })
 }
 
-fn rounded(dc: HDC, x: i32, y: i32, w: i32, h: i32, r: i32, rgb: u32) {
+pub(crate) fn rounded(dc: HDC, x: i32, y: i32, w: i32, h: i32, r: i32, rgb: u32) {
     if w <= 0 || h <= 0 {
         return;
     }
@@ -272,6 +248,76 @@ fn rounded(dc: HDC, x: i32, y: i32, w: i32, h: i32, r: i32, rgb: u32) {
         RoundRect(dc, x, y, x + w + 1, y + h + 1, r * 2, r * 2);
         SelectObject(dc, pen);
         SelectObject(dc, brush);
+    }
+}
+/// A solid button on a known panel. Sample the nine-pixel corner mask once,
+/// then copy two short strips. No per-pixel GDI calls or surface readbacks.
+pub(crate) fn button_surface(dc: HDC, [x, y, w, h]: [i32; 4], fill: u32, bg: u32) {
+    const R: i32 = 9;
+    static MASK: std::sync::LazyLock<[[u32; 9]; 9]> = std::sync::LazyLock::new(|| {
+        std::array::from_fn(|j| {
+            std::array::from_fn(|i| {
+                let mut inside = 0;
+                for dy in 0..4 {
+                    for dx in 0..4 {
+                        let u = 8 * (R - i as i32) - 2 * dx - 1;
+                        let v = 8 * (R - j as i32) - 2 * dy - 1;
+                        if u * u + v * v <= 64 * R * R {
+                            inside += 1
+                        }
+                    }
+                }
+                inside
+            })
+        })
+    });
+    if w < 2 * R || h < 2 * R {
+        rounded(dc, x, y, w, h, R, fill);
+        return;
+    }
+    let mut strip = vec![fill; (w * R) as usize];
+    for (row, coverage) in strip.chunks_exact_mut(w as usize).zip(MASK.iter()) {
+        for (i, &alpha) in coverage.iter().enumerate() {
+            let blend =
+                |mask: u32| (((fill & mask) * alpha + (bg & mask) * (16 - alpha)) >> 4) & mask;
+            let pixel = blend(0xff00ff) | blend(0xff00);
+            row[i] = pixel;
+            row[w as usize - 1 - i] = pixel;
+        }
+    }
+    rect(dc, x, y + R, w, h - 2 * R, fill);
+    let mut info = BITMAPINFO {
+        bmiHeader: BITMAPINFOHEADER {
+            biSize: size_of::<BITMAPINFOHEADER>() as u32,
+            biWidth: w,
+            biHeight: -R,
+            biPlanes: 1,
+            biBitCount: 32,
+            biCompression: BI_RGB,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    // SAFETY: the two synchronous calls borrow the same complete 32-bit strip.
+    for top in [y, y + h - R] {
+        unsafe {
+            StretchDIBits(
+                dc,
+                x,
+                top,
+                w,
+                R,
+                0,
+                0,
+                w,
+                R,
+                strip.as_ptr().cast(),
+                &info,
+                DIB_RGB_COLORS,
+                SRCCOPY,
+            );
+        }
+        info.bmiHeader.biHeight = R;
     }
 }
 fn icon(dc: HDC, x: i32, y: i32, width: i32, glyph: &str, rgb: u32) {
@@ -310,8 +356,8 @@ fn turn_time(start: usize) -> String {
 
 fn counter_icon(dc: HDC, x: i32, y: i32, index: usize, background: u32) {
     if index == 0 {
-        rounded(dc, x + 2, y + 2, 12, 9, 3, GOLD);
-        rect(dc, x + 5, y + 10, 6, 4, GOLD);
+        rounded(dc, x + 2, y + 2, 12, 9, 3, ACCENT);
+        rect(dc, x + 5, y + 10, 6, 4, ACCENT);
         for dx in [5, 9] {
             rect(dc, x + dx, y + 6, 2, 2, background);
         }
@@ -341,7 +387,7 @@ struct Span {
     own: String,
 }
 
-fn text_pixels(dc: HDC, value: &str) -> i32 {
+pub(super) fn text_pixels(dc: HDC, value: &str) -> i32 {
     let text: Vec<_> = value.encode_utf16().collect();
     let mut size = windows_sys::Win32::Foundation::SIZE::default();
     // Measure with the same selected font used by label().
@@ -489,7 +535,7 @@ impl ReplayControlOverlay<'_> {
         let y = t + 49;
         if let Some(status) = self.local_status {
             label(dc, 10, t + 5, w - 20, status, ACCENT);
-            if w > 950 {
+            if w > 1200 {
                 use crate::bindings::Command::*;
                 let hint = |command| {
                     self.bindings
@@ -508,7 +554,7 @@ impl ReplayControlOverlay<'_> {
                         ("help", &hint(Help)),
                     ],
                 );
-                label(dc, 60, y, w - 646, &local_hint, DIM);
+                label(dc, 360, y, w - 880, &local_hint, DIM);
             }
         } else {
             let highlight =
@@ -539,49 +585,38 @@ impl ReplayControlOverlay<'_> {
                     "toolbar.sync_warning",
                     &[("count", &self.sync_warnings.to_string())],
                 );
-                label(dc, 430, y, w - 996, &warning, GOLD);
+                label(dc, 430, y, w - 996, &warning, ACCENT);
             }
         }
         for (a, x, b) in buttons(w, local) {
             let menu_hot = hover.is_some() && hover == menu_for(a);
             let hot = hover == Some(a) || menu_hot;
-            let fg = if hot { ACCENT } else { PAPER };
+            let primary = matches!(a, Play | Browse | TakeOver);
+            let fg = if primary {
+                PANEL_BACKGROUND_COLOR
+            } else if hot {
+                ACCENT
+            } else {
+                PAPER
+            };
             let cx = x + b / 2;
-            if matches!(a, GraphicsPackChoice | FreeCamera | Open | TakeOver | Speed) {
-                rounded(
+            if primary {
+                button_surface(
                     dc,
-                    x,
-                    y + 1,
-                    b,
-                    30,
-                    7,
-                    if hot {
-                        ACCENT
-                    } else if a == TakeOver {
-                        0x534539
-                    } else {
-                        BORDER
-                    },
+                    [x, y + 1, b, 30],
+                    if hot { 0xffffff } else { ACCENT },
+                    PANEL_BACKGROUND_COLOR,
                 );
-                rounded(
+            } else if matches!(a, GraphicsPackChoice | Speed | Settings) {
+                button_surface(
                     dc,
-                    x + 1,
-                    y + 2,
-                    b - 2,
-                    28,
-                    6,
-                    if hot {
-                        BORDER
-                    } else if a == TakeOver {
-                        0x232531
-                    } else {
-                        0x141f36
-                    },
+                    [x, y + 1, b, 30],
+                    if hot { 0x343741 } else { CONTROL_SURFACE_COLOR },
+                    PANEL_BACKGROUND_COLOR,
                 );
             }
             match a {
                 Play => {
-                    rounded(dc, cx - 15, y + 1, 30, 30, 15, fg);
                     if self.playback_paused || self.ended {
                         label(dc, x + 1, y, b, "▶", PANEL_BACKGROUND_COLOR);
                     } else {
@@ -616,51 +651,42 @@ impl ReplayControlOverlay<'_> {
                 ),
                 Settings => icon(dc, x, y, b, "\u{e713}", if hot { PAPER } else { DIM }),
                 Speed => label(dc, x, y, b, &speed_label(self.speed), fg),
-                Open if b < 60 => icon(dc, x, y, b, "\u{e8e5}", fg),
-                Open => label(dc, x, y, b, text("toolbar.open"), fg),
-                TakeOver if b < 60 => icon(
-                    dc,
-                    x,
-                    y,
-                    b,
-                    if local { "\u{e72b}" } else { "\u{e7fc}" },
-                    GOLD,
-                ),
-                TakeOver if local => label(dc, x, y, b, text("toolbar.return_short"), GOLD),
-                TakeOver => {
-                    let col = if self.can_take_over { GOLD } else { DIM };
-                    icon(dc, x + 4, y, 24, "\u{e7fc}", col);
-                    label(dc, x + 23, y, b - 25, text("toolbar.take_over"), col);
+                Browse if b < 90 => icon(dc, x, y, b, "\u{e721}", fg),
+                Browse => {
+                    icon(dc, x + 8, y, 20, "\u{e721}", fg);
+                    label(dc, x + 29, y, b - 37, "Browse", fg);
                 }
-                GraphicsPackChoice | FreeCamera => {
+                TakeOver if b < 60 => {
+                    icon(dc, x, y, b, if local { "\u{e72b}" } else { "\u{e7fc}" }, fg)
+                }
+                TakeOver if local => label(dc, x, y, b, text("toolbar.return_short"), fg),
+                TakeOver => {
+                    let col = if self.can_take_over { fg } else { 0x646974 };
+                    icon(dc, x + 8, y, 20, "\u{e7fc}", col);
+                    let title = text("toolbar.take_over");
+                    label(
+                        dc,
+                        x + 29,
+                        y,
+                        b - 37,
+                        if title == "PLAY" { "Play" } else { title },
+                        col,
+                    );
+                }
+                GraphicsPackChoice => {
                     let arrow = arrow_width(b);
                     let split = x + b - arrow;
-                    let (title, value) = if a == FreeCamera {
-                        (text("toolbar.camera"), text(camera_name(self.free_camera)))
-                    } else {
-                        (text("toolbar.graphics"), self.graphics_name)
-                    };
+                    let (title, value) = (text("toolbar.graphics"), self.graphics_name);
                     let body = b - arrow;
                     if body >= 126 {
                         label(dc, x + 3, y, 64, title, DIM);
                         label(dc, x + 67, y, body - 70, value, PAPER);
                     } else if body < 24 {
-                        label(dc, x, y, body, if a == FreeCamera { "C" } else { "G" }, fg);
+                        label(dc, x, y, body, "G", fg);
                     } else if body >= 54 {
                         label(dc, x + 2, y, body - 4, value, PAPER);
                     } else {
-                        icon(
-                            dc,
-                            x,
-                            y,
-                            body,
-                            if a == FreeCamera {
-                                "\u{e722}"
-                            } else {
-                                "\u{e91b}"
-                            },
-                            fg,
-                        );
+                        icon(dc, x, y, body, "\u{e91b}", fg);
                     }
                     rect(
                         dc,
@@ -722,15 +748,10 @@ impl ReplayControlOverlay<'_> {
                 Some(Mute | Volume) => {
                     Some(format!("{}   {}%", text("toolbar.volume"), self.volume))
                 }
-                Some(Open) => Some(text("help.action.open").into()),
+                Some(Browse) => Some("Browse replays".into()),
                 Some(Settings) => Some(text("toolbar.settings").into()),
                 Some(SeekBackward) => Some(text("toolbar.previous_turn").into()),
                 Some(SeekForward) => Some(text("toolbar.next_turn").into()),
-                Some(CameraMenu | FreeCamera) => Some(format!(
-                    "{} - {}",
-                    text("toolbar.camera"),
-                    text(camera_name(self.free_camera))
-                )),
                 Some(GraphicsMenu) => Some(text("toolbar.graphics").into()),
                 Some(GraphicsPackChoice) => Some(text("toolbar.graphics_reload_hint").into()),
                 Some(TakeOver) if local => Some(text("toolbar.return").into()),
@@ -772,7 +793,7 @@ mod tests {
                 assert!(
                     buttons(w, local)
                         .windows(2)
-                        .any(|pair| pair[0].0 == Open && pair[1].0 == TakeOver)
+                        .any(|pair| pair[0].0 == Browse && pair[1].0 == TakeOver)
                 );
                 let mut right = 0;
                 for (a, x, b) in buttons(w, local) {

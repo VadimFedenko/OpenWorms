@@ -34,7 +34,6 @@ svg{width:18px;height:18px;fill:currentColor}
 #speed{min-width:40px;margin-left:12px}
 #take{color:#ebc273;background:#252632;border-color:#514838;gap:7px;padding-inline:12px;font-weight:600}
 #take svg{width:19px}
-.camera span::after{content:":"}
 .pack{display:flex;align-items:center;height:31px;color:var(--dim);margin-left:5px;padding:0 9px;gap:4px}
 select{max-width:145px;border:none;padding:0 3px 0 0;color:#f6f9ff;background:transparent}
 option{background:var(--panel)}
@@ -118,5 +117,14 @@ dialog button{margin-top:12px}
 #touchControls button {min-width:36px;min-height:38px;touch-action:none;user-select:none}
 #touchMain,#touchMore,#touchWeapons,#touchFuse {display:flex;gap:4px;flex-wrap:wrap;margin-block:4px}
 @media(any-pointer:coarse){#touchControls:not([hidden]){display:block}}
-@media(max-width:810px){.controls{min-height:0;flex-shrink:0}.replay-actions{display:flex;align-items:center;gap:inherit;flex:0 0 100%;flex-wrap:wrap}#open,#take{padding-inline:6px}.camera{margin-left:2px}}
+@media(max-width:810px){.controls{min-height:0;flex-shrink:0}.replay-actions{display:flex;align-items:center;gap:inherit;flex:0 0 100%;flex-wrap:wrap}#open,#take{padding-inline:6px}}
 @media(max-width:440px){#open svg,#take svg{display:none}.pack{padding-inline:5px}.pack select{max-width:64px}#volume{width:42px}}
+
+.stage{position:relative}
+.stage:focus{outline:none}
+.stage.pointer-locked{cursor:none}
+.player-panel{position:relative;flex-shrink:0}
+#playerLock{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;z-index:2;background:#363c45a6;color:#eff6fa;font-weight:600;user-select:none}
+#playerUnlockKey{display:inline-grid;place-items:center;min-width:30px;height:24px;padding:0 7px;border:1px solid #6b7482;border-radius:4px;background:#19222f;color:inherit;font:inherit;white-space:nowrap}
+#inventoryCursor{position:absolute;width:16px;height:19px;pointer-events:none;z-index:1}
+#pointerNotice{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);margin:0;padding:8px 12px;border:1px solid #53627d;border-radius:7px;background:#172338;color:#ffd2a0;text-align:center;pointer-events:none}

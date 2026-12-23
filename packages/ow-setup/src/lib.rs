@@ -42,6 +42,7 @@ pub use stock_game_resources::stock_game_resources;
 pub use stock_replay::{
     IndexedForeground, indexed_stock_artwork, load_replay, load_replay_with_map_source,
     prepare_match, prepare_match_with_resources, prepare_replay, prepare_replay_with_indices,
+    preview_landscape,
 };
 mod terrain_theme;
 pub use replay::{active_scheme, landscape_request, replay_request};

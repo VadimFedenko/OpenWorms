@@ -6,10 +6,13 @@ export function matchSound(button, slider, current, audioReader, report, SoundFi
   const supported = typeof AudioContext === 'function' && typeof AudioWorkletNode === 'function'
     && typeof BaseAudioContext === 'function' && 'audioWorklet' in BaseAudioContext.prototype;
   const key = 'openworms.replayVolume';
-  let last = 100, volume = 0, serial = 0;
+  const muteKey = 'openworms.muted';
+  let muted = false;
+  let last = 30, volume = 0, serial = 0;
   let context, output, gain, loading = false;
   let pendingFrames = 0, needsFlush = false;
   try {
+    muted = localStorage.getItem(muteKey) === 'true';
     const saved = Number(localStorage.getItem(key));
     if (Number.isInteger(saved) && saved > 0 && saved <= 100) last = saved;
   } catch {}
@@ -108,6 +111,10 @@ export function matchSound(button, slider, current, audioReader, report, SoundFi
   }
   function setVolume(value) {
     if (!supported || !current()) return;
+    if (muted !== !value) {
+      muted = !value;
+      try { localStorage.setItem(muteKey,String(muted)); } catch {}
+    }
     if (value) {
       last = value;
       try { localStorage.setItem(key,String(last)); } catch {}
@@ -131,6 +138,12 @@ export function matchSound(button, slider, current, audioReader, report, SoundFi
   level();
   return {
     stop, reset, level, relabel:level,
+    folderReady() {
+      if (!muted && !loading && !output) return setVolume(last);
+    },
+    unlock() {
+      if (volume && context?.state === 'suspended') resume(context);
+    },
     reload() {
       if (loading) {
         const requested = volume;

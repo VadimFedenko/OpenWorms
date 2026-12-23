@@ -2,7 +2,14 @@
 use super::*;
 impl Session {
     pub(super) fn release_key(&mut self, code: u16) {
-        self.camera_keys.release(code);
+        if self.pan_key == Some(code) {
+            self.pan_key = None;
+            self.playback.camera_pan_button(false);
+        }
+        if self.home_key == Some(code) {
+            self.home_key = None;
+            self.playback.camera_home(false, false);
+        }
         if let Some(i) = self.held_keys.iter().position(|&(k, _)| k == code) {
             let (_, key) = self.held_keys.swap_remove(i);
             self.playback.game_key(key, false);
@@ -10,10 +17,11 @@ impl Session {
     }
 
     pub(super) fn release_keys(&mut self) {
-        if !self.held_keys.is_empty() {
-            self.held_keys.clear();
-            self.playback.release_game_keys();
-        }
+        self.pan_key = None;
+        self.home_key = None;
+        self.playback.release_camera_input();
+        self.held_keys.clear();
+        self.playback.release_game_keys();
     }
 
     fn set_speed_shortcut(&mut self, index: usize, shortcut: SpeedShortcut) {
@@ -38,7 +46,7 @@ impl Session {
                 self.apply_volume();
                 self.help = false;
                 self.help_scroll = 0;
-                self.held_keys.clear();
+                self.unlock_pointer();
                 self.drag = None;
                 self.clear_audio();
                 self.viewer_notice = if self.playback.ended() {
@@ -49,7 +57,7 @@ impl Session {
                 self.last = Instant::now();
             }
             Action::Play => {
-                self.held_keys.clear();
+                self.release_keys();
                 self.toggle();
             }
             Action::SeekBackward => {
@@ -60,26 +68,19 @@ impl Session {
             }
             Action::SeekForward => self.skip_turn(),
             Action::Volume => {
-                self.drag = Some(CameraDrag::Volume);
+                self.drag = Some(PlayerDrag::Volume);
                 self.set_replay_volume(controls::volume_at(window.size().0, self.mouse.0));
             }
             Action::Mute => self.mute_replay(),
             Action::GraphicsPackChoice => self.switch_graphics(window),
-            Action::ChooseCamera(free) => {
-                if free != self.free_camera {
-                    self.toggle_free_camera(window);
-                }
-            }
-            Action::Settings | Action::GraphicsMenu | Action::CameraMenu => {
-                self.release_keys();
+            Action::Settings | Action::GraphicsMenu => {
+                self.unlock_pointer();
                 self.popup = Some(if action == Action::Settings {
                     controls::Popup::settings(
                         &self.language,
                         self.interpolation_enabled,
                         self.playback.chat_height(window.size().1).is_some(),
                     )
-                } else if action == Action::CameraMenu {
-                    controls::Popup::camera(&self.language, self.free_camera)
                 } else {
                     controls::Popup::graphics(
                         &self.language,
@@ -90,6 +91,7 @@ impl Session {
             }
             Action::ChoosePack(index) => self.request_graphics(index, window, false),
             Action::Import => {
+                self.unlock_pointer();
                 if let Some(path) = platform::choose_file(
                     window.handle,
                     root,
@@ -107,13 +109,13 @@ impl Session {
                 self.interpolation_enabled = !self.interpolation_enabled;
                 self.playback.clear_motion();
             }
-            Action::FreeCamera => self.toggle_free_camera(window),
             Action::WormLabels => self.playback.cycle_worm_info(),
             Action::Extra => self.playback.toggle_extra_info(),
             Action::Chat => self
                 .playback
                 .set_chat_visible(self.playback.chat_height(window.size().1).is_none()),
             Action::Info => {
+                self.unlock_pointer();
                 let stats = self.playback.stats();
                 let mut info = self.version_badge.details(&self.language);
                 for line in [
@@ -155,7 +157,16 @@ impl Session {
             }
             Action::Mapshot => self.save(window, root),
 
+            Action::Browse => {
+                self.unlock_pointer();
+                self.release_keys();
+                self.clear_audio();
+                self.drag = None;
+                self.mouse = (-1, -1);
+                self.library.open(root);
+            }
             Action::Open => {
+                self.unlock_pointer();
                 let path = platform::choose_file(
                     window.handle,
                     self.replay_folder.as_deref().unwrap_or(Path::new("")),
@@ -166,7 +177,7 @@ impl Session {
                 return path;
             }
             Action::HelpOverlay => {
-                self.release_keys();
+                self.unlock_pointer();
                 self.help = !self.help;
             }
         }
@@ -189,7 +200,7 @@ impl Session {
     ) -> Option<PathBuf> {
         let local = self.playback.playing_locally();
         let (action, index) = self.bindings.resolve(chord, local)?;
-        if local && self.help && !matches!(action, Command::Help | Command::Exit) {
+        if local && self.help && action != Command::Help {
             return None;
         }
         if repeated
@@ -218,7 +229,7 @@ impl Session {
             Command::ClearBookmark => self.playback.set_bookmark(None),
             Command::ReplayShot => {
                 if self.playback.toggle_shot_replay() {
-                    self.held_keys.clear();
+                    self.release_keys();
                     self.clear_audio();
                     self.playback.clock_mut().pause(false);
                     self.last = Instant::now();
@@ -267,30 +278,23 @@ impl Session {
             Command::ChatLock => self.playback.lock_chat(true),
             Command::ChatUnlock => self.playback.lock_chat(false),
             Command::WeaponPanel => {
-                self.drag = None;
+                self.playback.camera_pan_button(false);
+                self.pan_key = None;
                 self.playback.toggle_inventory();
             }
             Command::PinWeaponPanel => {
-                self.drag = None;
+                self.playback.camera_pan_button(false);
+                self.pan_key = None;
                 self.playback.toggle_inventory_pin();
             }
             Command::CenterWorm | Command::LockWorm => {
-                self.camera_keys
-                    .press_home(chord.key(), action == Command::LockWorm);
-                self.motion = (0, 0);
-                if !self.drag.is_some_and(CameraDrag::panning) {
-                    self.playback.center_worm();
-                    if !self.free_camera {
-                        self.playback.home_cursor();
-                    }
-                    self.aim_remainder = (0, 0);
-                }
+                self.home_key = Some(chord.key());
+                self.playback.camera_home(true, action == Command::LockWorm);
             }
             Command::CameraFollow | Command::CameraLock => {
-                self.camera_keys
-                    .toggle_scroll(action == Command::CameraLock, chord.shift());
+                self.playback
+                    .camera_follow(action == Command::CameraLock, chord.shift());
             }
-            Command::FreeCamera => self.toggle_free_camera(window),
             Command::ZoomIn | Command::ZoomOut => {
                 let view = self.playback.viewport();
                 self.playback.zoom(
@@ -299,7 +303,6 @@ impl Session {
                 );
             }
             Command::Help => return self.command(Action::HelpOverlay, window, root),
-            Command::Exit => self.help = false,
             Command::Fullscreen => window.fullscreen(),
             Command::Minimize => window.minimize(),
             Command::Open => return self.command(Action::Open, window, root),
@@ -311,7 +314,7 @@ impl Session {
             Command::WormInfoOpacity => self.playback.toggle_worm_info_opacity(),
             Command::TeamStatusAutohide => self.playback.toggle_team_status_autohide(),
             Command::ExtraInfo => self.playback.toggle_extra_info(),
-            Command::Pan | Command::FreePan => {}
+            Command::Pan | Command::UnlockPointer => {}
             Command::ImportGraphics => return self.command(Action::Import, window, root),
             game => {
                 let key = game.game_key(index)?;

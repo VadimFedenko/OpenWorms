@@ -109,16 +109,6 @@ impl Assets {
         )
     }
 
-    pub fn save_free_camera(&self, enabled: bool) -> io::Result<()> {
-        self.migrate_settings()?;
-        settings_file::save(
-            &self.settings_path(),
-            "display",
-            "free_camera",
-            toml::Value::from(enabled),
-        )
-    }
-
     pub fn save_replay_folder(&self, folder: &Path) -> io::Result<()> {
         self.migrate_settings()?;
         let path = folder
@@ -256,7 +246,6 @@ pub struct Display {
     pub pack: Option<PathBuf>,
     pub fps: Option<u32>,
     pub interpolation: bool,
-    pub free_camera: bool,
     pub background: Option<bool>,
     pub window_width: i32,
     pub window_height: i32,
@@ -268,8 +257,6 @@ pub struct Display {
     pub team_status_autohide: bool,
     pub round_clock: bool,
     pub extra_info: bool,
-    #[serde(rename = "camera")]
-    pub legacy_camera: Option<String>,
 }
 impl Default for Display {
     fn default() -> Self {
@@ -278,7 +265,6 @@ impl Default for Display {
             pack: None,
             fps: None,
             interpolation: true,
-            free_camera: ow_viewer::DEFAULT_FREE_CAMERA,
             background: None,
             window_width: 1280,
             window_height: 820,
@@ -290,7 +276,6 @@ impl Default for Display {
             team_status_autohide: false,
             round_clock: true,
             extra_info: true,
-            legacy_camera: None,
         }
     }
 }
@@ -322,7 +307,7 @@ impl Default for Audio {
             enabled: true,
             sound_pack: None,
             speech: None,
-            volume: 100,
+            volume: 30,
             replay_volume: None,
             music_volume: 50,
         }
@@ -455,22 +440,8 @@ impl AppSettings {
 mod tests {
     use super::*;
     #[test]
-    fn free_camera_defaults_on_and_persists_without_changing_other_settings() {
-        let root = std::env::temp_dir().join(format!("openworms-camera-{}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
-        let assets = Assets::new(&root);
-        let file = assets.settings_path();
-        fs::write(&file, "[display]\ninterpolation = false # keep\n").unwrap();
-        assert!(assets.load_settings().unwrap().display.free_camera);
-        assets.save_free_camera(false).unwrap();
-        let settings = assets.load_settings().unwrap();
-        assert!(!settings.display.free_camera);
-        assert!(!settings.display.interpolation);
-        assets.save_free_camera(true).unwrap();
-        assert!(assets.load_settings().unwrap().display.free_camera);
-        assert!(fs::read_to_string(&file).unwrap().contains("# keep"));
-        fs::remove_file(file).unwrap();
-        fs::remove_dir(root).unwrap();
+    fn unknown_display_settings_are_rejected() {
+        assert!(AppSettings::parse("[display]\nunknown = true\n").is_err());
     }
     #[test]
     fn replay_volume_is_independent_and_preserves_existing_settings() {

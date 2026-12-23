@@ -110,7 +110,10 @@ impl<
                     self.stock_tabs.clear();
                 }
                 scene.show_inventory(world);
-                scene.inventory_pointer = self.inventory_pointer.map(|p| self.hud_point(p));
+                scene.inventory_pointer = self
+                    .locked_inventory_cursor()
+                    .or(self.inventory_pointer)
+                    .map(|p| self.hud_point(p));
             }
             let mut view = self.viewport();
             if interpolation_phase_q16 < 65536
@@ -134,11 +137,6 @@ impl<
             }
             view.center.0 += self.camera.shake_pixels(&scene);
             view.center = self.camera.limit(view.center);
-            if let Some(mut menu) = self.menu {
-                menu.hide_other_hud = !view.hud;
-                scene.menu = Some(menu);
-                view.hud = true;
-            }
             if now.is_some()
                 && let Some(scale) = super::window_scale(view)
             {

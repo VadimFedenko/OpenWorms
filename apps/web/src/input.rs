@@ -37,7 +37,8 @@ fn accepted(action: Command) -> bool {
     action.game_key(0).is_some()
         || matches!(
             action,
-            TakeOver
+            UnlockPointer
+                | TakeOver
                 | NextTurn
                 | Bookmark
                 | Restart
@@ -59,8 +60,10 @@ fn accepted(action: Command) -> bool {
                 | ChatUnlock
                 | WeaponPanel
                 | PinWeaponPanel
-                | FreeCamera
                 | CenterWorm
+                | LockWorm
+                | CameraFollow
+                | CameraLock
                 | WormInfo
                 | WormInfoOpacity
                 | TeamStatusAutohide
@@ -77,23 +80,8 @@ fn accepted(action: Command) -> bool {
                 | ZoomOut
                 | Open
                 | Help
-                | Exit
                 | ReplayShot
         )
-}
-
-#[wasm_bindgen]
-pub fn camera_modes() -> Vec<String> {
-    ow_viewer::CAMERA_MODES
-        .into_iter()
-        .flat_map(|free| {
-            [
-                free.to_string(),
-                language().text(ow_viewer::camera_name(free)).to_owned(),
-                (free == ow_viewer::DEFAULT_FREE_CAMERA).to_string(),
-            ]
-        })
-        .collect()
 }
 
 #[wasm_bindgen]
@@ -119,18 +107,14 @@ pub fn camera_acceleration(shift: bool, ctrl: bool, alt: bool, buttons: u16) -> 
 }
 
 #[wasm_bindgen]
-pub fn camera_pan_binding(free: bool, code: &str, shift: bool, ctrl: bool, alt: bool) -> bool {
+pub fn camera_pan_binding(code: &str, shift: bool, ctrl: bool, alt: bool, local: bool) -> bool {
     let Some(chord) = Chord::from_browser_code(code, shift, ctrl, alt, false) else {
         return false;
     };
     BINDINGS.with(|slot| {
-        slot.borrow().as_ref().is_some_and(|bindings| {
-            if free {
-                bindings.free_pan(chord)
-            } else {
-                bindings.pan(chord)
-            }
-        })
+        slot.borrow()
+            .as_ref()
+            .is_some_and(|bindings| bindings.pan(chord, local))
     })
 }
 
@@ -152,7 +136,9 @@ pub fn input_action(
             .and_then(|b| b.resolve(chord, local))
             .filter(|(action, _)| accepted(*action))
             .map_or_else(Vec::new, |(action, index)| {
-                let mode = if action.game_key(index).is_some() {
+                let mode = if action.game_key(index).is_some()
+                    || matches!(action, Command::CenterWorm | Command::LockWorm)
+                {
                     "hold"
                 } else if matches!(
                     action,
@@ -184,18 +170,15 @@ pub fn input_hints(local: bool) -> Vec<String> {
                 .help(local)
                 .filter_map(|(id, raw)| {
                     let action = Command::parse(id)?;
-                    (accepted(action)
-                        || matches!(
-                            action,
-                            Command::Pan | Command::FreePan | Command::CursorFast
-                        ))
-                    .then(|| {
-                        [
-                            id.to_owned(),
-                            ow_bindings::display_binding(raw, &language),
-                            language.text(&action.description_key()).to_owned(),
-                        ]
-                    })
+                    (accepted(action) || matches!(action, Command::Pan | Command::CursorFast)).then(
+                        || {
+                            [
+                                id.to_owned(),
+                                ow_bindings::display_binding(raw, &language),
+                                language.text(&action.description_key()).to_owned(),
+                            ]
+                        },
+                    )
                 })
                 .flatten()
                 .collect()
@@ -242,7 +225,14 @@ impl Viewer {
         self.refresh_presentation();
     }
 
-    pub fn dispatch_action(&mut self, id: &str, index: usize, pressed: bool, seek_step: usize) {
+    pub fn dispatch_action(
+        &mut self,
+        id: &str,
+        index: usize,
+        pressed: bool,
+        seek_step: usize,
+        shift: bool,
+    ) {
         use Command::*;
         let Some(action) = Command::parse(id) else {
             return;
@@ -253,13 +243,17 @@ impl Viewer {
             }
             return;
         }
+        if matches!(action, CenterWorm | LockWorm) {
+            self.playback.camera_home(pressed, action == LockWorm);
+            return;
+        }
         if !pressed || !accepted(action) {
             return;
         }
         let at = self.seek_origin();
         match action {
             TakeOver => self.take_over(),
-            PlayPause | Exit => self.toggle(),
+            PlayPause => self.toggle(),
             NextTurn => self.skip_turn(),
             Bookmark => self.playback.set_bookmark(Some(self.position())),
             ClearBookmark => self.playback.set_bookmark(None),
@@ -299,9 +293,15 @@ impl Viewer {
             ChatLock => self.chat_visible(true, true),
             ChatUnlock => self.chat_visible(false, true),
             ChatTogglePlayer => self.chat_toggle_player(index),
-            WeaponPanel => self.playback.toggle_inventory(),
-            PinWeaponPanel => self.playback.toggle_inventory_pin(),
-            CenterWorm => self.playback.center_worm(),
+            WeaponPanel | PinWeaponPanel => {
+                self.playback.camera_pan_button(false);
+                if action == WeaponPanel {
+                    self.playback.toggle_inventory();
+                } else {
+                    self.playback.toggle_inventory_pin();
+                }
+            }
+            CameraFollow | CameraLock => self.playback.camera_follow(action == CameraLock, shift),
             WormInfo => self.cycle_worm_info(),
             WormInfoOpacity => self.playback.toggle_worm_info_opacity(),
             TeamStatusAutohide => self.playback.toggle_team_status_autohide(),

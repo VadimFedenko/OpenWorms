@@ -12,7 +12,8 @@ mod seek;
 pub mod timeline;
 mod transport;
 use camera::Camera;
-pub use camera::{CAMERA_MODES, CameraInput, DEFAULT_FREE_CAMERA, camera_name};
+use ow_controls::CameraControls;
+pub use ow_controls::CameraInput;
 use ow_playback::{
     CheckStats, ChecksumVerifier, PlaybackEnd, PlaybackError, ReplayAdvanceResult, ReplayPlayer,
 };
@@ -60,6 +61,7 @@ pub struct Presentation<G, W, R> {
     camera_history_exact: bool,
     initial: ow_playback::PlaybackPoint,
     camera: Camera,
+    camera_controls: CameraControls,
     previous: Option<(MotionSample, Viewport)>,
     ui_ms: u64,
     graphics: Option<G>,
@@ -71,7 +73,6 @@ pub struct Presentation<G, W, R> {
     events: Vec<GameEvent>,
     effects: Vec<VisualEffect>,
     display_history: DisplayHistory,
-    menu: Option<ow_scene::MenuFrame>,
     chat: chat::ChatHistory,
     chat_ui: chat::ChatUi,
     chat_overlay_visible: bool,
@@ -161,6 +162,7 @@ impl<
             chat_ui: chat::ChatUi::new(&initial.world().state().round_initialization.teams),
             initial,
             camera,
+            camera_controls: CameraControls::default(),
             previous: None,
             ui_ms: 0,
             graphics,
@@ -171,7 +173,6 @@ impl<
             audio: None,
             events: Vec::new(),
             effects: Vec::new(),
-            menu: None,
             chat: chat::ChatHistory::default(),
             chat_overlay_visible: false,
             chat_locked: false,
@@ -354,42 +355,145 @@ impl<
         }
     }
 
-    pub fn ease_camera(&mut self, elapsed: std::time::Duration) -> bool {
-        self.camera.slew(elapsed, self.clock().playback_paused())
+    pub fn pointer_locked(&self) -> bool {
+        self.camera_controls.captured()
     }
 
-    /// Both hosts supply deltas in viewport pixels. Classic moves the camera,
-    /// while Free grabs the landscape and deliberately ignores acceleration.
-    pub fn camera_drag(
-        &mut self,
-        free: bool,
-        input: CameraInput,
-        dx: i32,
-        dy: i32,
-        multiplier: i32,
-    ) {
-        if free {
-            self.camera_grab_pan(input, dx, dy);
-        } else {
-            self.camera_input(
-                input,
-                dx.saturating_mul(multiplier),
-                dy.saturating_mul(multiplier),
-            );
+    pub fn set_pointer_locked(&mut self, locked: bool) {
+        if self.pointer_locked() != locked {
+            self.camera_controls.set_captured(locked);
+            self.inventory_pointer = None;
+            self.release_game_keys();
+            self.camera_input(self.camera_controls.input(), 0, 0);
         }
     }
 
-    /// Grab the landscape and move it exactly with the pointer in screen pixels.
-    pub fn camera_grab_pan(&mut self, input: CameraInput, dx: i32, dy: i32) -> bool {
+    pub fn release_camera_input(&mut self) {
+        self.camera_controls.release();
+        self.camera_input(self.camera_controls.input(), 0, 0);
+    }
+
+    pub fn camera_motion(&mut self, dx: i32, dy: i32, factor: i32) {
+        self.camera_controls.motion(dx, dy, factor);
+    }
+
+    /// Flush before button transitions so movement and clicks retain their order.
+    pub fn flush_camera_motion(&mut self) {
+        let input = self.camera_controls.input();
+        let (dx, dy) = self.camera_controls.take_motion();
+        if self.pointer_locked() && (dx, dy) != (0, 0) {
+            if let Some((x, y)) = self.locked_inventory_cursor() {
+                self.inventory_pointer =
+                    Some(self.limit_inventory_cursor((x.saturating_add(dx), y.saturating_add(dy))));
+            } else if !self.weapon_panel_active() {
+                let zoom = self.viewport().zoom_256;
+                let (x, y) = self.camera_controls.aim_delta(dx, dy, zoom);
+                if !input.dragging && self.game_motion(x, y, false) {
+                    self.camera_input(input, 0, 0);
+                    return;
+                }
+                self.camera_controls.reset_aim();
+                self.camera_input(input, dx, dy);
+                return;
+            }
+        }
         self.camera_input(input, 0, 0);
-        input.dragging && self.camera.pan_direct(-f64::from(dx), -f64::from(dy))
+    }
+
+    pub fn camera_pan_button(&mut self, pressed: bool) {
+        self.flush_camera_motion();
+        self.camera_controls.pan_button(pressed);
+        self.camera_input(self.camera_controls.input(), 0, 0);
+    }
+
+    pub fn camera_home(&mut self, pressed: bool, latch: bool) {
+        self.camera_controls.home(pressed, latch);
+        let input = self.camera_controls.input();
+        if pressed && !input.dragging {
+            self.center_worm();
+            self.home_cursor();
+        }
+        self.camera_input(input, 0, 0);
+    }
+
+    pub fn camera_follow(&mut self, drag_only: bool, keep: bool) {
+        self.camera_controls.toggle_scroll(drag_only, keep);
+        self.camera_input(self.camera_controls.input(), 0, 0);
+    }
+
+    pub fn ease_camera(&mut self, elapsed: std::time::Duration) -> bool {
+        let turn = (self.playing_locally() && !self.reviewing_shot())
+            .then(|| self.world().state().turn.current_turn_index);
+        let before = self.inventory_pointer;
+        let changed = self.camera_controls.observe_turn(turn);
+        if self.camera_controls.advance(elapsed) && self.pointer_locked() {
+            self.flush_camera_motion();
+        } else if changed {
+            self.camera_input(self.camera_controls.input(), 0, 0);
+        }
+        self.camera.slew(elapsed, self.clock().playback_paused())
+            || before != self.inventory_pointer
     }
 
     pub fn zoom(&mut self, zoom_direction: i32, screen_anchor: (i32, i32)) {
         self.previous = None;
+        self.camera_controls.reset_aim();
         self.camera.zoom(zoom_direction, screen_anchor);
         self.camera_history_exact = self.position == 0;
     }
+    /// Stable host storage format. Excludes transient camera and match state.
+    pub fn view_preferences(&self) -> [i32; 13] {
+        let (n, d) = self.clock().rate();
+        [
+            self.camera.view.hud as i32,
+            match self.worm_info {
+                WormInfo::Full => 0,
+                WormInfo::HealthAndName => 1,
+                WormInfo::Health => 2,
+                WormInfo::Hidden => 3,
+            },
+            self.worm_info_opaque as i32,
+            self.team_status_autohide as i32,
+            self.extra_info as i32,
+            self.inventory.map_or(-1, i32::from),
+            self.inventory_pinned as i32,
+            self.chat_overlay_visible as i32,
+            self.chat_locked as i32,
+            self.chat_rows[0],
+            self.chat_rows[1],
+            n as i32,
+            d as i32,
+        ]
+    }
+
+    pub fn restore_view_preferences(&mut self, values: &[i32]) {
+        let Ok(v) = <[i32; 13]>::try_from(values) else {
+            return;
+        };
+        let mode = match v[1] {
+            0 => WormInfo::Full,
+            1 => WormInfo::HealthAndName,
+            2 => WormInfo::Health,
+            3 => WormInfo::Hidden,
+            _ => return,
+        };
+        self.camera.view.hud = v[0] == 1;
+        self.worm_info = mode;
+        self.worm_info_opaque = v[2] == 1;
+        self.team_status_autohide = v[3] == 1;
+        self.extra_info = v[4] == 1;
+        self.set_inventory_visible(match v[5] {
+            0 => Some(false),
+            1 => Some(true),
+            _ => None,
+        });
+        self.inventory_pinned = v[6] == 1;
+        self.set_chat_visible(v[7] == 1);
+        self.lock_chat(v[8] == 1);
+        self.chat_rows = [v[9].clamp(-6, 24), v[10].clamp(-6, 24)];
+        self.clock_mut().restore_rate((v[11] as u32, v[12] as u32));
+    }
+
     pub fn toggle_hud(&mut self) {
         self.camera.view.hud ^= true;
     }
@@ -412,12 +516,8 @@ impl<
         }
     }
 
-    pub fn set_menu(&mut self, menu: Option<ow_scene::MenuFrame>) {
-        self.menu = menu;
-    }
-
     pub fn hud_feedback(&self) -> ow_themes::HudFeedback {
-        if self.failed.is_some() || (!self.camera.view.hud && self.menu.is_none()) {
+        if self.failed.is_some() || !self.camera.view.hud {
             return Default::default();
         }
         self.graphics
@@ -537,6 +637,9 @@ impl<
     }
 
     pub fn set_inventory_visible(&mut self, visible: Option<bool>) {
+        if self.inventory != visible {
+            self.inventory_pointer = None;
+        }
         if visible != Some(true) {
             self.stock_alliance = None;
         }

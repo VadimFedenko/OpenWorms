@@ -2,12 +2,21 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:,">
+<link rel="icon" href="./favicon.ico" sizes="16x16 24x24 32x32 48x48">
+<link rel="icon" href="./openworms-48.png" type="image/png" sizes="48x48">
+<link rel="icon" href="./openworms-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="./openworms-24.png" type="image/png" sizes="24x24">
+<link rel="icon" href="./openworms-16.png" type="image/png" sizes="16x16">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
+<link rel="manifest" href="./site.webmanifest">
 <title data-text="web.title">OpenWorms PlayerViewer</title>
 <link rel="stylesheet" href="./viewer.css">
 <main>
 <section aria-label="Replay" data-aria="web.replay_region">
-<div class="stage"><canvas width="1" height="1" aria-label="Replay frame" data-aria="web.replay_frame"></canvas></div>
+<div class="stage" tabindex="-1"><canvas width="1" height="1" aria-label="Replay frame" data-aria="web.replay_frame"></canvas>
+<svg id="inventoryCursor" hidden aria-hidden="true" viewBox="0 0 16 19"><path d="M1 1v15l4-4 4 6 3-2-4-6h7z" fill="white" stroke="black" stroke-linejoin="round"/></svg>
+<p id="pointerNotice" role="alert" hidden></p></div>
+<div class="player-panel"><div id="playerControls">
 <div class="timeline">
 <div id="segments"></div>
 <input type="range" min="0" max="1" value="0" id="seek" aria-label="Replay position" data-aria="web.seek">
@@ -25,11 +34,10 @@
 <input id="file" type="file" accept=".WAgame" hidden>
 <button id="open" title="Open replay" aria-label="Open replay" data-title="web.open" data-aria="web.open"><svg viewBox="0 0 24 20" aria-hidden="true"><path d="M1 17V2h8l3 3h9v2H5zm2 1 3.5-9H24l-3.5 9z"/></svg><span data-text="toolbar.open">Open</span></button>
 <button id="take" title="Take over this match" data-title="web.take_over" data-aria="web.take_over"><svg viewBox="0 0 24 20"><path fill-rule="evenodd" d="M6 3h12q4 0 5 11 0 6-6 0H7q-6 6-6 0Q2 3 6 3m0 3v2H4v2h2v2h2v-2h2V8H8V6zm9 1a1.2 1.2 0 1 0 .1 0m3 3a1.2 1.2 0 1 0 .1 0"/></svg><span data-text="toolbar.take_over">PLAY</span></button>
-<label class="pack camera"><span data-text="toolbar.camera">Camera</span><select id="cameraMode" aria-label="Camera" data-aria="toolbar.camera"></select></label>
 <label class="pack"><span data-text="web.graphics_label">Graphics:</span><select id="graphicsCatalog" aria-label="Graphics pack" data-aria="web.graphics_pack"><option value="" disabled data-text="web.choose_graphics">Choose graphics</option></select></label>
 <button id="gear" title="Settings" aria-label="Settings" data-title="toolbar.settings" data-aria="toolbar.settings" aria-expanded="false" aria-controls="settings"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10 1h4l.7 3 2 .8 2.8-1.5 2.2 3.2-1.9 2.2.6 2 2.6 1.2-.7 3.8-3 .2-1.3 1.7.6 3-3.6 1.7-1.8-2.2h-2.4L9 22.3l-3.6-1.7.6-3-1.3-1.7-3-.2-.7-3.8 2.6-1.2.6-2-1.9-2.2 2.2-3.2 2.8 1.5 2-.8zM12 8a4 4 0 1 0 .01 0"/></svg></button>
 </div>
-</div></section>
+</div></div><div id="playerLock" hidden role="status"><kbd id="playerUnlockKey"></kbd><span data-text="toolbar.pointer_unlock"></span></div></div></section>
 <aside id="settings" hidden aria-label="Replay settings" data-aria="web.settings_region">
 <header>
   <div class="session"><strong id="name"></strong><div><span id="style"></span><output id="state" role="status" data-text="web.loading">Loading…</output></div></div>
@@ -58,6 +66,7 @@
     <button data-command="weapon_panel"><span data-text="help.action.weapon_panel">Toggle weapon panel</span></button>
     <button data-command="chat"><span data-text="web.toggle_chat">Toggle chat</span></button>
   </div>
+  <button id="changeFolder" data-text="web.game_choose">Choose game folder</button>
   <button id="manifest" data-text="web.custom_pack">Load Custom GraphicsPack</button>
   <input id="packFile" type="file" accept=".toml,.zip,.wasm" multiple hidden>
   <span id="packNotice" role="status"></span>
@@ -99,7 +108,7 @@
 </main>
 <dialog id="gameSetup" aria-labelledby="gameTitle" aria-describedby="gameHint">
   <h2 id="gameTitle" data-text="web.game_title">Use Legacy graphics</h2>
-  <p id="gameHint" data-text="web.game_hint">Drag the folder from your file manager. Only requested game files are read, one at a time, on this device.</p>
+  <p id="gameHint" data-text="web.game_hint">Drag the folder from your file manager. Only files the viewer uses are read and cached locally on this device.</p>
   <div id="gameDrop" data-text="web.game_drop">Drop Worms Armageddon or Data here</div>
   <p id="gameStatus" role="status"></p>
   <button id="gameReopen" hidden data-text="web.game_reopen">Use previous game folder</button>

@@ -5,54 +5,7 @@ use ow_sim::{
 };
 use ow_themes::Viewport;
 
-/// Toolbar order and translation keys shared by desktop and web.
-pub const CAMERA_MODES: [bool; 2] = [false, true];
-pub const DEFAULT_FREE_CAMERA: bool = true;
-
-pub fn camera_name(free: bool) -> &'static str {
-    if free {
-        "toolbar.camera_free"
-    } else {
-        "toolbar.camera_classic"
-    }
-}
-
-/// Current pointer routing. This belongs to the player, never to the replay.
-#[derive(Clone, Copy, Default)]
-pub struct CameraInput {
-    pub dragging: bool,
-    pub home: bool,
-    pub scroll_lock: bool,
-    pub drag_only: bool,
-}
-
-impl CameraInput {
-    pub(super) fn manual(self) -> bool {
-        self.dragging || (self.scroll_lock && !self.home)
-    }
-
-    fn accepts(self, hold: i32, dx: i32, dy: i32) -> bool {
-        if (dx, dy) == (0, 0) {
-            return false;
-        }
-        if self.dragging {
-            return true;
-        }
-        if self.home {
-            return false;
-        }
-        if self.scroll_lock {
-            return !self.drag_only;
-        }
-        match hold.cmp(&0) {
-            std::cmp::Ordering::Less => false,
-            std::cmp::Ordering::Greater => true,
-            std::cmp::Ordering::Equal => {
-                i64::from(dx).pow(2).saturating_add(i64::from(dy).pow(2)) >= 16 * 16
-            }
-        }
-    }
-}
+use ow_controls::CameraInput;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct FollowProjection {
@@ -207,32 +160,6 @@ impl Camera {
         self.recentering = false;
         self.hold = 100;
         true
-    }
-
-    /// Apply a screen-space displacement immediately, independent of simulation ticks.
-    pub fn pan_direct(&mut self, dx: f64, dy: f64) -> bool {
-        let before = self.view.center;
-        let delta = |d: f64| (d * 16_777_216.0 / f64::from(self.view.zoom_256)).round() as i64;
-        // Automatic following may be one simulation tick ahead of the displayed
-        // position. Begin manual movement from the visible camera position.
-        if before
-            != (
-                (self.position.0 >> 16) as i32,
-                (self.position.1 >> 16) as i32,
-            )
-        {
-            self.position = (i64::from(before.0) << 16, i64::from(before.1) << 16);
-        }
-        self.position = self.bounded((self.position.0 + delta(dx), self.position.1 + delta(dy)));
-        self.target = self.position;
-        self.motion_target = self.position;
-        self.view.center = (
-            (self.position.0 >> 16) as i32,
-            (self.position.1 >> 16) as i32,
-        );
-        self.recentering = false;
-        self.hold = 100;
-        self.view.center != before
     }
 
     pub fn steering(&self) -> bool {
@@ -686,27 +613,6 @@ mod tests {
         };
         assert!(drag.manual() && drag.accepts(-1, 1, 1));
         assert!(!drag.accepts(0, 0, 0));
-    }
-
-    #[test]
-    fn direct_pan_keeps_fractional_motion_and_respects_map_bounds() {
-        let mut camera = test_camera();
-        let start = camera.view.center;
-        for _ in 0..4 {
-            camera.pan_direct(0.25, 0.0);
-        }
-        assert_eq!(camera.view.center, (start.0 + 1, start.1));
-        camera.zoom(1, (640, 360));
-        let before = camera.position;
-        let zoom = camera.view.zoom_256;
-        camera.pan_direct(256.0, 0.0);
-        assert_eq!(
-            camera.position.0 - before.0,
-            (256.0 * 16_777_216.0 / f64::from(zoom)).round() as i64
-        );
-        camera.pan_direct(10_000.0, -10_000.0);
-        assert_eq!(camera.view.center, camera.limit((10_000, -10_000)));
-        assert!(!camera.slew(std::time::Duration::from_secs(1), true));
     }
 
     #[test]

@@ -416,7 +416,7 @@ impl Session {
             let _ = permission.try_send(());
         }
         let key = (self.playback.target().is_none()
-            && !matches!(self.drag, Some(CameraDrag::Scrub)))
+            && !matches!(self.drag, Some(PlayerDrag::Scrub)))
         .then(|| Key {
             epoch: self.programs.epoch,
             tick: self.playback.position(),

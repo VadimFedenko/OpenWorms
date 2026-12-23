@@ -310,6 +310,14 @@ impl Viewer {
         self.playback.toggle_chat();
     }
 
+    pub fn view_preferences(&self) -> Vec<i32> {
+        self.playback.view_preferences().to_vec()
+    }
+
+    pub fn restore_view_preferences(&mut self, values: &[i32]) {
+        self.playback.restore_view_preferences(values);
+    }
+
     pub fn hud_visible(&self) -> bool {
         self.playback.viewport().hud
     }
@@ -544,6 +552,7 @@ impl Viewer {
     }
     pub fn release_keys(&mut self) {
         self.playback.release_game_keys();
+        self.playback.release_camera_input();
     }
     pub fn point(&mut self, x: i32, y: i32, click: bool) -> bool {
         self.playback.game_pointer(x, y, click)
@@ -556,16 +565,43 @@ impl Viewer {
                 .visible_chat_height(self.playback.viewport().height as i32)
     }
 
-    pub fn camera_motion(&mut self, free: bool, dragging: bool, dx: i32, dy: i32, factor: i32) {
-        let input = ow_viewer::CameraInput {
-            dragging,
-            ..Default::default()
-        };
-        if dragging {
-            self.playback.camera_drag(free, input, dx, dy, factor);
-        } else {
-            self.playback.camera_input(input, dx, dy);
-        }
+    pub fn inventory_active(&self) -> bool {
+        self.playback.weapon_panel_active()
+    }
+
+    pub fn inventory_contains(&self, x: i32, y: i32) -> bool {
+        self.playback.weapon_panel_contains(x, y)
+    }
+
+    pub fn inventory_pointer(&mut self, x: i32, y: i32, visible: bool) {
+        self.playback
+            .set_inventory_pointer(visible.then_some((x, y)));
+    }
+
+    pub fn inventory_cursor(&self) -> Vec<i32> {
+        self.playback
+            .locked_inventory_cursor()
+            .map_or_else(Vec::new, |(x, y)| vec![x, y])
+    }
+
+    pub fn set_pointer_locked(&mut self, locked: bool) {
+        self.playback.set_pointer_locked(locked);
+    }
+
+    pub fn camera_motion(&mut self, dx: i32, dy: i32, factor: i32) {
+        self.playback.camera_motion(dx, dy, factor);
+    }
+
+    pub fn flush_camera_motion(&mut self) {
+        self.playback.flush_camera_motion();
+    }
+
+    pub fn camera_pan_button(&mut self, pressed: bool) {
+        self.playback.camera_pan_button(pressed);
+    }
+
+    pub fn relative_click(&mut self) -> bool {
+        self.playback.relative_click()
     }
 
     pub fn ease_camera(&mut self, delta_ms: f64) -> bool {

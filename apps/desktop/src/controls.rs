@@ -3,14 +3,15 @@ use super::bindings::Bindings;
 use windows_sys::Win32::{Foundation::RECT, Graphics::Gdi::*};
 
 pub const TOOLBAR_HEIGHT_PX: i32 = 92;
-const PANEL_BACKGROUND_COLOR: u32 = 0x0d1527;
-const CONTROL_SURFACE_COLOR: u32 = 0x18253c;
-const PAPER: u32 = 0xeff6fa;
-const ACCENT: u32 = 0x80b6ff;
-const DIM: u32 = 0x9caec7;
+const PANEL_BACKGROUND_COLOR: u32 = 0x101115;
+const CONTROL_SURFACE_COLOR: u32 = 0x21232a;
+const PAPER: u32 = 0xf5f6fa;
+pub(crate) const ACCENT: u32 = 0xe2e5eb;
+const DIM: u32 = 0xa1a5b1;
 const TRACK_MARGIN: i32 = 16;
 mod bar;
 pub use bar::{Popup, Track, toolbar_action_at, volume_at};
+pub(crate) use bar::{button_surface, rounded};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
@@ -21,9 +22,8 @@ pub enum Action {
     Speed,
     GraphicsPackChoice,
     GraphicsMenu,
-    CameraMenu,
-    ChooseCamera(bool),
     Mapshot,
+    Browse,
     Open,
     HelpOverlay,
     Settings,
@@ -35,7 +35,6 @@ pub enum Action {
     Hud,
     Detail,
     Smooth,
-    FreeCamera,
     WormLabels,
     Extra,
     Inventory,
@@ -119,7 +118,8 @@ pub struct ReplayControlOverlay<'a> {
     pub playback_paused: bool,
     pub ended: bool,
     pub speed: (u32, u32),
-    pub free_camera: bool,
+    pub pointer_locked: bool,
+    pub inventory_cursor: Option<(i32, i32)>,
     pub graphics_name: &'a str,
     pub version: &'a ReplayVersionBadge,
     pub interpolation_enabled: bool,
@@ -169,7 +169,7 @@ fn color(rgb: u32) -> u32 {
     rgb.swap_bytes() >> 8
 }
 
-fn rect(dc: HDC, x: i32, y: i32, w: i32, h: i32, rgb: u32) {
+pub(crate) fn rect(dc: HDC, x: i32, y: i32, w: i32, h: i32, rgb: u32) {
     let area = RECT {
         left: x,
         top: y,
@@ -181,6 +181,45 @@ fn rect(dc: HDC, x: i32, y: i32, w: i32, h: i32, rgb: u32) {
         FillRect(dc, &area, GetStockObject(DC_BRUSH));
     }
 }
+/// Blend the locked-player tint over the already rendered controls, in either
+/// the GPU toolbar DIB or the software back buffer.
+fn dim_toolbar(dc: HDC, width: i32, top: i32) {
+    unsafe {
+        let source = CreateCompatibleDC(dc);
+        if source.is_null() {
+            return;
+        }
+        let bitmap = CreateCompatibleBitmap(dc, 1, 1);
+        if !bitmap.is_null() {
+            let old = SelectObject(source, bitmap);
+            if !old.is_null() {
+                rect(source, 0, 0, 1, 1, 0x363c45);
+                AlphaBlend(
+                    dc,
+                    0,
+                    top,
+                    width,
+                    TOOLBAR_HEIGHT_PX,
+                    source,
+                    0,
+                    0,
+                    1,
+                    1,
+                    BLENDFUNCTION {
+                        BlendOp: AC_SRC_OVER as u8,
+                        BlendFlags: 0,
+                        SourceConstantAlpha: 166,
+                        AlphaFormat: 0,
+                    },
+                );
+                SelectObject(source, old);
+            }
+            DeleteObject(bitmap);
+        }
+        DeleteDC(source);
+    }
+}
+
 fn label(dc: HDC, x: i32, y: i32, w: i32, s: &str, rgb: u32) {
     if s.is_empty() {
         return;
@@ -244,42 +283,74 @@ impl ReplayVersionBadge {
     }
 }
 
-fn open_replay_button(width: i32, height: i32) -> (i32, i32, i32) {
-    let size = width.min(160);
-    ((width - size) / 2, height / 2 + 12, size)
-}
-
-pub fn open_replay_hit((width, height): (i32, i32), x: i32, y: i32) -> bool {
-    let (left, top, size) = open_replay_button(width, height);
-    (left..left + size).contains(&x) && (top..top + 36).contains(&y)
-}
-
-pub fn draw_open_replay(
-    dc: HDC,
-    width: i32,
-    height: i32,
-    notice: &str,
-    language: &ow_scene::Language,
-) {
-    let (left, top, size) = open_replay_button(width, height);
-    label(dc, 0, top - 48, width, notice, PAPER);
-    rect(dc, left, top, size, 36, CONTROL_SURFACE_COLOR);
-    label(
-        dc,
-        left,
-        top + 2,
-        size,
-        language.text("toolbar.open"),
-        PAPER,
-    );
-}
-
 impl ReplayControlOverlay<'_> {
     pub fn draw(&self, dc: HDC) {
         let text = |key| self.language.text(key);
         let (w, t) = (self.width, self.top);
         let local = self.local_status.is_some();
         self.bar(dc);
+        if self.pointer_locked {
+            dim_toolbar(dc, w, t);
+            let key = self
+                .bindings
+                .display_hint(
+                    crate::bindings::Command::UnlockPointer,
+                    local,
+                    self.language,
+                )
+                .unwrap_or_default();
+            let caption = text("toolbar.pointer_unlock");
+            let gap = 8;
+            let key_width = (bar::text_pixels(dc, &key) + 16)
+                .max(30)
+                .min((w - gap).max(1));
+            let caption_width = bar::text_pixels(dc, caption).min((w - key_width - gap).max(0));
+            let x = (w - key_width - gap - caption_width) / 2;
+            let y = t + (TOOLBAR_HEIGHT_PX - 24) / 2;
+            bar::rounded(dc, x, y, key_width, 24, 4, 0x6b7482);
+            bar::rounded(dc, x + 1, y + 1, key_width - 2, 22, 3, 0x19222f);
+            label(dc, x, y - 4, key_width, &key, PAPER);
+            label(
+                dc,
+                x + key_width + gap,
+                y - 4,
+                caption_width,
+                caption,
+                PAPER,
+            );
+            if let Some((x, y)) = self.inventory_cursor {
+                // A virtual cursor keeps the weapon panel usable under relative capture.
+                use windows_sys::Win32::Foundation::POINT;
+                let points = [
+                    POINT { x, y },
+                    POINT { x, y: y + 15 },
+                    POINT {
+                        x: x + 4,
+                        y: y + 11,
+                    },
+                    POINT {
+                        x: x + 8,
+                        y: y + 17,
+                    },
+                    POINT {
+                        x: x + 11,
+                        y: y + 15,
+                    },
+                    POINT { x: x + 7, y: y + 9 },
+                    POINT {
+                        x: x + 14,
+                        y: y + 9,
+                    },
+                ];
+                unsafe {
+                    let pen = SelectObject(dc, GetStockObject(BLACK_PEN));
+                    let brush = SelectObject(dc, GetStockObject(WHITE_BRUSH));
+                    Polygon(dc, points.as_ptr(), points.len() as i32);
+                    SelectObject(dc, brush);
+                    SelectObject(dc, pen);
+                }
+            }
+        }
         if !self.viewer_notice.is_empty() {
             let size = 390.min(w - 40);
             rect(

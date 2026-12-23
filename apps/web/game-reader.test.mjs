@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { frameSize, hudLimit } from './site/display.js';
 
 globalThis.openWormsLocale = { text: key => key, detail: String };
-const { gameReader, metadata } = await import('./site/library.js');
+const { gameReader, metadata, library } = await import('./site/library.js');
 
 test('no bulk folder inputs in the viewer', async () => {
   const html = await readFile(new URL('./site/index.html', import.meta.url), 'utf8');
@@ -52,7 +52,7 @@ test('native handles resolve exact components and recover after errors', async (
 });
 
 test('library reads the WA signature in file order and the version in little endian', async () => {
-  const demo = new Blob([await readFile(new URL('./site/demo.WAgame', import.meta.url))]);
+  const demo = new Blob([await readFile(new URL('../../User/Games/demo.WAgame', import.meta.url))]);
   const result = await metadata(demo, (bytes, version, offset) => {
     assert.equal(version, 20);
     assert.ok(bytes.length > 0 && offset + bytes.length <= demo.size);
@@ -76,4 +76,63 @@ test('the HUD slider accounts for inventory space when the window shrinks', () =
   assert.equal(hudLimit(1440, 900), 200);
   assert.equal(hudLimit(480, 674), 100);
   assert.equal(hudLimit(1280, 405), 150);
+});
+
+test('folder drop survives reload with or without a persistent handle', async t => {
+  globalThis.window = {};
+  t.after(() => { delete globalThis.window; delete globalThis.document; });
+  for (const native of [true, false]) {
+    const settings = new Map(), files = new Map();
+    const storage = {
+      async get(key) { return settings.get(key); },
+      async replace(handle, id, pending) {
+        if (handle.getDirectoryHandle) settings.set('game',handle);
+        settings.set('source',id);
+        for (const [path,bytes] of pending) files.set(path,bytes);
+      },
+      async cache(id,path,bytes) { files.set(path,bytes); },
+      async read(path) { return files.get(path); },
+    };
+    const blob = new Blob(['a']);
+    const entry = {
+      name:'Data', isDirectory:true,
+      getFile(path,opts,ok) { ok({file:cb=>cb(blob)}); },
+    };
+    let permission = 'prompt', reads = 0;
+    const handle = {
+      name:'Data', kind:'directory',
+      async queryPermission() { return permission; },
+      async getDirectoryHandle() { return this; },
+      async getFileHandle() { reads++; return {getFile:async()=>blob}; },
+    };
+    const elements = {};
+    globalThis.document = {getElementById:id=>elements[id] ??= {}};
+    let starts = 0, skips = 0;
+    const launch = () => library(async read => (await read('Data/Gfx/archive'))[0] === 97,
+      ()=>starts++, ()=>skips++, storage);
+    const first = launch();
+    const item = {webkitGetAsEntry:()=>entry};
+    if (native) item.getAsFileSystemHandle = async()=>handle;
+    await elements.gameSetup.ondrop({preventDefault(){},stopPropagation(){},dataTransfer:{items:[item]}});
+    assert.equal(starts,1);
+    assert.equal(settings.get('game'),native?handle:undefined);
+    await first.resource('Data/Sound/example');
+    let second = launch();
+    assert.equal(await second.restoreGame(),true);
+    assert.deepEqual(await second.resource('Data/Sound/example'),Uint8Array.of(97));
+    assert.equal(reads,native?2:0);
+    if (native) {
+      permission = 'granted';
+      second = launch();
+      assert.equal(await second.restoreGame(),true);
+      assert.equal(reads,3);
+    }
+    elements.gameSetup.showModal = elements.gameSetup.close = ()=>{};
+    second.promptGame(false);
+    elements.gameSkip.onclick();
+    assert.equal(skips,0);
+    second.promptGame(true);
+    elements.gameSkip.onclick();
+    assert.equal(skips,1);
+  }
 });
