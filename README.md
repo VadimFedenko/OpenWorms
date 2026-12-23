@@ -12,11 +12,10 @@
   <a href="LICENSE">0BSD</a>
 </p>
 
-**Come build whatever you've always wanted to see in Worms.**
 
-Want to build your own client, teach an AI to rope, or give the whole game a new look? The engine is yours to build on. Worms Armageddon is becoming an open platform.
+Want to build your own W:A client, teach an AI to rope, or give the whole game a new look? The engine is yours!
 
-OpenWorms is an independent, open-source reimplementation of W:A in Rust. The same physics, weapons, turn logic and destructible terrain run natively on Windows and in a browser on desktop and mobile. No `WA.exe` required.
+OpenWorms is an independent, open-source reimplementation of W:A in Rust. The same physics byte-per-byte run natively on Windows and in a browser on desktop and mobile. No `WA.exe` required.
 
 <details>
 <summary><strong>Why Rust?</strong></summary>
@@ -32,17 +31,17 @@ OpenWorms is an independent, open-source reimplementation of W:A in Rust. The sa
 
 ![ReplayViewer showing Kawoosh's sixth turn at 5:47, with nine kills and one self-kill](docs/media/ReplayViewer.png)
 
-See those skulls at 5:47? Kawoosh killed nine of my worms that turn. This game is from 2013. I can rewind to my turn, hit **PLAY** and try it again.
+See those skulls at 5:47? Kawoosh killed nine of my worms that turn. I can rewind to my turn, hit **PLAY** and try it again, in this game from 2013.
 
-I haven't seen Kawoosh in a decade. Getting to play my old friend's scheme again for the first time in all those years honestly brought tears to my eyes.
+I haven't seen Kawoosh in a decade. Getting to play my old friend's scheme again brings a tear to my eyes.
 
-That game lasted **28 minutes and 45 seconds**. It's a RubberWorm match on a 2,000 × 4,000 map with a lot of explosions. On my PC, the OpenWorms CLI ran the whole thing in **6.50 seconds**. WA.exe took **9.96 seconds** to export the game log.
+That game lasted **28 minutes and 45 seconds**. It's a RubberWorm match on a 2,000 × 4,000 map with a lot of explosions. On my PC, the OpenWorms CLI ran the whole thing in **6.50 seconds**. WA.exe took **9.96 seconds**.
 
-Once ReplayViewer had indexed the match, jumping from the start to Kawoosh's last turn at **27:20** took **106 ms** in the desktop engine. [See the timings for all three replays](docs/benchmarks.md#indexed-seeking). You can scrub through the same file on your phone, too.
+Once ReplayViewer had indexed the match, jumping from the start to Kawoosh's last turn at **27:20** took **106 ms**. [See the timings for all three replays](docs/benchmarks.md#indexed-seeking). You can scrub through the same file on your phone, too.
 
 [Try it with the demo](https://vadimfedenko.github.io/OpenWorms/) or drop in your own `.WAgame`. Choose **Continue with Minimal** to get straight in, or point the viewer at your W:A folder for the original graphics and sound.
 
-And ReplayViewer is just one example of what you can build with OpenWorms.
+ReplayViewer is just one example of what you can build with OpenWorms.
 
 ## So how close is it?
 
@@ -54,9 +53,9 @@ OpenWorms checks the simulation against W:A’s recorded checksums **byte for by
 
 OpenWorms supports `.WAgame` versions **2 through 20**, all versions of **RubberWorm** and custom terrain embedded by **wkTerrainSync**.
 
-**Automatic RubberWorm detection** lets OpenWorms play some old replays that WA.exe itself can't. W:A can mistake ordinary scheme settings for RubberWorm options. If the opening checksum fails with RubberWorm enabled, OpenWorms tries again without it and switches only if the checksum matches.
+OpenWorms even plays old replays that WA.exe itself can't. W:A can mistake ordinary scheme settings for RubberWorm options. If the opening checksum fails with RubberWorm enabled, OpenWorms tries again without it and switches only if the checksum matches.
 
-## Deep modding support
+## Deep graphics modding support 
 
 Switch graphics packs **halfway through a turn** and the game keeps running.
 
