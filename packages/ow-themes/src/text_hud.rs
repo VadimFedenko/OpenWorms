@@ -3,7 +3,7 @@
 use crate::font::{draw_text, ellipsize, width};
 use crate::mask_recipe::Shapes;
 use crate::raster::{Color, SpriteCanvas};
-use crate::{UIPack, Viewport};
+use crate::{UiPack, Viewport};
 use ow_scene::decode_label_bytes;
 use ow_scene::{Scene, VisualObjectKind, WormInfo};
 
@@ -113,7 +113,10 @@ fn draw(
     if canvas.width < style.min_size[0] || canvas.height < style.min_size[1] {
         return;
     }
-    let scale = if canvas.width >= style.large_at[0] && canvas.height >= style.large_at[1] {
+    let scale = if view.hud_percent == 0
+        && canvas.width >= style.large_at[0]
+        && canvas.height >= style.large_at[1]
+    {
         2
     } else {
         1
@@ -608,6 +611,8 @@ impl crate::chat::Font for ChatFont {
 }
 
 pub(crate) struct TextHud {
+    scaled_pixels: Vec<u32>,
+    x_samples: Vec<usize>,
     menu: Option<crate::menu::Layout>,
     chat: crate::chat::ChatMotion,
     stock: StockPanel,
@@ -630,7 +635,10 @@ impl TextHud {
         {
             return;
         }
-        let scale = if canvas.width >= style.large_at[0] && canvas.height >= style.large_at[1] {
+        let scale = if view.hud_percent == 0
+            && canvas.width >= style.large_at[0]
+            && canvas.height >= style.large_at[1]
+        {
             2
         } else {
             1
@@ -690,6 +698,9 @@ impl TextHud {
     }
 
     fn paint(&mut self, canvas: &mut SpriteCanvas<'_>, scene: &Scene<'_>, view: Viewport) {
+        if view.hud_percent != 0 {
+            self.world_labels(canvas, scene, view);
+        }
         self.chat.update(scene, 160);
         let style = self.style;
         draw(canvas, scene, view, &mut self.stock, style, &self.shapes);
@@ -724,6 +735,8 @@ impl TextHud {
         Self {
             style,
             shapes,
+            scaled_pixels: Vec::new(),
+            x_samples: Vec::new(),
             chat: Default::default(),
             menu: None,
             stock: StockPanel::default(),
@@ -731,7 +744,18 @@ impl TextHud {
     }
 }
 
-impl UIPack for TextHud {
+fn overlay_view(view: Viewport) -> Viewport {
+    let (width, height) = view.scaled_hud();
+    let zoom = i64::from(view.zoom_256) * width as i64;
+    Viewport {
+        width,
+        height,
+        zoom_256: ((zoom + view.width as i64 / 2) / view.width.max(1) as i64) as i32,
+        ..view
+    }
+}
+
+impl UiPack for TextHud {
     fn weapon_at(&self, x: i32, y: i32) -> Option<i32> {
         self.stock
             .cells
@@ -744,6 +768,10 @@ impl UIPack for TextHud {
         view: Viewport,
         canvas: &mut crate::Canvas,
     ) -> bool {
+        let view = overlay_view(view);
+        if view.hud_percent != 0 {
+            canvas.begin_hud(view.width, view.height);
+        }
         self.paint(&mut SpriteCanvas::recording(view, canvas), scene, view);
         true
     }
@@ -753,6 +781,28 @@ impl UIPack for TextHud {
             && len <= i32::MAX as usize
             && pixels.len() >= len
         {
+            let overlay = overlay_view(view);
+            if overlay != view {
+                use crate::hud_scale::{TRANSPARENT, composite};
+                let (w, h) = (overlay.width, overlay.height);
+                let mut layer = std::mem::take(&mut self.scaled_pixels);
+                layer.resize(w * h, TRANSPARENT);
+                layer.fill(TRANSPARENT);
+                self.paint(
+                    &mut SpriteCanvas::new(w as i32, h as i32, &mut layer),
+                    scene,
+                    overlay,
+                );
+                composite(
+                    &layer,
+                    (w, h),
+                    &mut pixels[..len],
+                    view,
+                    &mut self.x_samples,
+                );
+                self.scaled_pixels = layer;
+                return;
+            }
             let mut canvas =
                 SpriteCanvas::new(view.width as i32, view.height as i32, &mut pixels[..len]);
             self.paint(&mut canvas, scene, view);

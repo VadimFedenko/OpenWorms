@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 use super::*;
 use Action::*;
-use ow_viewer::timeline::Timeline;
+use ow_viewer::{CAMERA_MODES, camera_name, timeline::Timeline};
 use windows_sys::w;
 
 const BORDER: u32 = 0x293853;
@@ -35,7 +35,7 @@ impl Popup {
         }
     }
     pub fn camera(lang: &ow_scene::Language, active: bool) -> Self {
-        let items = [false, true]
+        let items = CAMERA_MODES
             .into_iter()
             .map(|free| {
                 let mark = if active == free { "\u{2713}  " } else { "" };
@@ -174,7 +174,7 @@ fn volume(w: i32) -> (i32, i32) {
     } else if w >= 460 {
         (152, 36)
     } else {
-        (106, (w - 296).clamp(8, 65))
+        (106, (w - 336).clamp(8, 65))
     }
 }
 pub fn volume_at(w: i32, x: i32) -> u32 {
@@ -200,48 +200,39 @@ fn buttons(w: i32, local: bool) -> Vec<(Action, i32, i32)> {
             (Mute, left - 32, 28),
         ]
     };
+    let compact = w < 344;
+    let speed_x = if compact {
+        104
+    } else {
+        left + len + if w >= 740 { 20 } else { 7 }
+    };
+    let speed_width = if w < 460 { 32 } else { 40 };
     if !local {
-        items.extend([
-            (Volume, left - 4, len + 8),
-            (
-                Speed,
-                left + len + if w >= 740 { 20 } else { 7 },
-                if w < 460 { 32 } else { 40 },
-            ),
-        ]);
+        if !compact {
+            items.push((Volume, left - 4, len + 8));
+        }
+        items.push((Speed, speed_x, speed_width));
     }
     let take = if w >= 530 { 84 } else { 34 };
     let gear = w - if w >= 460 { 44 } else { 33 };
-    let speed_end = left
-        + len
-        + if w >= 740 {
-            60
-        } else if w < 460 {
-            39
-        } else {
-            47
-        };
-    let available = (gear - speed_end - take - 24).clamp(60, 332);
+    let open = if w >= 530 { 62 } else { 30 };
+    let gap = if compact { 2 } else { 6 };
+    let speed_end = speed_x + speed_width;
+    let available = (gear - speed_end - open - take - 5 * gap).clamp(60, 332);
     let camera_width = (available / 2).min(156);
     let pack = available - camera_width;
-    let camera = gear - camera_width - 6;
-    let graphics = camera - pack - 6;
+    let camera = gear - camera_width - gap;
+    let graphics = camera - pack - gap;
+    let play = graphics - take - gap;
     items.extend([
-        (TakeOver, graphics - take - 6, take),
+        (Open, play - open - gap, open),
+        (TakeOver, play, take),
         (GraphicsPackChoice, graphics, pack),
         (FreeCamera, camera, camera_width),
         (Settings, gear, 32),
     ]);
     items
 }
-fn camera_name(free: bool) -> &'static str {
-    if free {
-        "toolbar.camera_free"
-    } else {
-        "toolbar.camera_classic"
-    }
-}
-
 fn arrow_width(width: i32) -> i32 {
     (width / 3).clamp(12, 24)
 }
@@ -517,7 +508,7 @@ impl ReplayControlOverlay<'_> {
                         ("help", &hint(Help)),
                     ],
                 );
-                label(dc, 60, y, w - 570, &local_hint, DIM);
+                label(dc, 60, y, w - 646, &local_hint, DIM);
             }
         } else {
             let highlight =
@@ -548,7 +539,7 @@ impl ReplayControlOverlay<'_> {
                     "toolbar.sync_warning",
                     &[("count", &self.sync_warnings.to_string())],
                 );
-                label(dc, 430, y, w - 920, &warning, GOLD);
+                label(dc, 430, y, w - 996, &warning, GOLD);
             }
         }
         for (a, x, b) in buttons(w, local) {
@@ -556,7 +547,7 @@ impl ReplayControlOverlay<'_> {
             let hot = hover == Some(a) || menu_hot;
             let fg = if hot { ACCENT } else { PAPER };
             let cx = x + b / 2;
-            if matches!(a, GraphicsPackChoice | FreeCamera | TakeOver | Speed) {
+            if matches!(a, GraphicsPackChoice | FreeCamera | Open | TakeOver | Speed) {
                 rounded(
                     dc,
                     x,
@@ -625,6 +616,8 @@ impl ReplayControlOverlay<'_> {
                 ),
                 Settings => icon(dc, x, y, b, "\u{e713}", if hot { PAPER } else { DIM }),
                 Speed => label(dc, x, y, b, &speed_label(self.speed), fg),
+                Open if b < 60 => icon(dc, x, y, b, "\u{e8e5}", fg),
+                Open => label(dc, x, y, b, text("toolbar.open"), fg),
                 TakeOver if b < 60 => icon(
                     dc,
                     x,
@@ -729,6 +722,7 @@ impl ReplayControlOverlay<'_> {
                 Some(Mute | Volume) => {
                     Some(format!("{}   {}%", text("toolbar.volume"), self.volume))
                 }
+                Some(Open) => Some(text("help.action.open").into()),
                 Some(Settings) => Some(text("toolbar.settings").into()),
                 Some(SeekBackward) => Some(text("toolbar.previous_turn").into()),
                 Some(SeekForward) => Some(text("toolbar.next_turn").into()),
@@ -775,6 +769,11 @@ mod tests {
     fn layout_and_input_agree() {
         for w in 304..=1400 {
             for local in [true, false] {
+                assert!(
+                    buttons(w, local)
+                        .windows(2)
+                        .any(|pair| pair[0].0 == Open && pair[1].0 == TakeOver)
+                );
                 let mut right = 0;
                 for (a, x, b) in buttons(w, local) {
                     assert!(x >= right && x + b <= w, "{w} {a:?}: {x} {b} after {right}");

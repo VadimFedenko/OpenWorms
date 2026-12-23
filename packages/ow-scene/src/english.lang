@@ -1,7 +1,7 @@
 # OpenWorms English. Put UTF-8 .lang catalogs in User/Languages.
 # Translation files may omit keys; missing entries use English.
 # Keep keys and named placeholders such as {name} unchanged.
-app.title=OpenWorms
+app.title=OpenWorms PlayerViewer
 app.window_title={app} {file}
 viewer.windows_only=The native viewer requires Windows. The visual playback library is platform independent.
 cli.fps_too_high=The frame rate is too high.
@@ -328,7 +328,7 @@ notice.capture_failed=Could not save capture: {error}
 notice.graphics_load_failed=Could not load graphics from {path}: {error}
 notice.program_helper_failed=Restricted graphics helper unavailable: {error}
 notice.playback_failed=Playback stopped: {error}
-app.replay_title={app} Replay Player · {context} · {name}
+app.replay_title={app} · {context} · {name}
 help.action.free_pan=Drag the camera in free mode
 help.action.import_graphics=Import a graphics pack
 help.action.reload_graphics=Reload the current graphics pack
@@ -391,7 +391,7 @@ notice.program_helper_deadline=No current graphics frame before the presentation
 notice.program_loader_stopped=Graphics loader stopped
 
 # Browser viewer
-web.title=OpenWorms · Replay viewer
+web.title=OpenWorms PlayerViewer
 web.replay_region=Replay
 web.replay_frame=Replay frame
 web.seek=Replay position
@@ -401,6 +401,16 @@ web.take_over=Take over this match
 web.graphics_pack=Graphics pack
 web.choose_graphics=Choose graphics
 web.settings_region=Replay settings
+web.close=Close settings
+web.display=Display
+web.controls_tab=Controls
+web.resolution=Resolution
+web.window_size=Fit window
+web.show_hud=Show HUD
+web.hud_scale=HUD scale
+web.scenery=Scenery detail
+web.toggle_chat=Toggle chat
+web.custom_pack=Load Custom GraphicsPack
 web.loading=Loading…
 web.open=Open replay
 web.demo=Demo
@@ -451,7 +461,7 @@ web.graphics_module_duplicate=Duplicate draw.wasm.
 web.graphics_manifest_folder=Select one pack.toml file.
 web.stock_mismatch=Could not load matching stock terrain indices: {error}
 web.demo_label={name} · Demo
-web.active_title=OpenWorms Replay Player · {version} · {file}
+web.active_title=OpenWorms PlayerViewer · {version} · {file}
 web.return=Return to the recording
 web.stats={status} · opening {opening}
 web.stopped=Stopped
@@ -527,6 +537,7 @@ web.audio_volume=Replay volume {percent}%
 web.audio_unsupported=This browser has no AudioWorklet. Playback remains silent.
 web.unmute=Unmute
 web.mute=Mute
+web.audio_loading=Loading match sounds… Click to cancel
 web.audio_stopped=Audio output stopped. Replay playback continues.
 web.library_block=Invalid block at byte {offset}.
 web.library_prefix=Invalid replay prefix.

@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1655" height="950" viewBox="0 0 1655 950" role="img" aria-labelledby="title description">
+  <title id="title">OpenWorms architecture</title>
+  <desc id="description">Keyboard, touch and replay commands feed a deterministic Rust simulator. DualSense, online players and AI are possible extensions. Graphics packs and headless tools consume the same game state.</desc>
+  <defs>
+    <linearGradient id="background" x2="0" y2="1">
+      <stop stop-color="#1d232c"/>
+      <stop offset=".55" stop-color="#1b212a"/>
+      <stop offset="1" stop-color="#1b222b"/>
+    </linearGradient>
+    <linearGradient id="engine" gradientUnits="userSpaceOnUse" x1="825" y1="340" x2="828" y2="501">
+      <stop stop-color="#ffe547"/>
+      <stop offset=".25" stop-color="#ffca30"/>
+      <stop offset=".5" stop-color="#fdac32"/>
+      <stop offset=".75" stop-color="#fd893d"/>
+      <stop offset="1" stop-color="#ff6a59"/>
+    </linearGradient>
+    <linearGradient id="coral">
+      <stop offset=".5" stop-color="#ff405c" stop-opacity="0"/>
+      <stop offset="1" stop-color="#ff405c" stop-opacity=".16"/>
+    </linearGradient>
+    <linearGradient id="highlight" x2="0" y2="1">
+      <stop stop-color="#ffffb1" stop-opacity=".85"/>
+      <stop offset=".11" stop-color="#fff28a" stop-opacity=".12"/>
+      <stop offset=".7" stop-color="#ffc095" stop-opacity="0"/>
+      <stop offset="1" stop-color="#ffac94" stop-opacity=".3"/>
+    </linearGradient>
+    <radialGradient id="graphics" cx="0" cy="0" r="1" gradientTransform="scale(1.05 1.15)">
+      <stop stop-color="#14a2b3"/>
+      <stop offset=".47" stop-color="#106071"/>
+      <stop offset=".8" stop-color="#0f4555"/>
+      <stop offset="1" stop-color="#0d3544"/>
+    </radialGradient>
+    <radialGradient id="tools" cx="0" cy="0" r="1">
+      <stop stop-color="#464f70"/>
+      <stop offset=".55" stop-color="#2e364c"/>
+      <stop offset="1" stop-color="#222a3b"/>
+    </radialGradient>
+    <filter id="shadow" x="-10%" y="-20%" width="120%" height="145%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+  </defs>
+  <rect width="1655" height="950" fill="url(#background)"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle" fill="#fafbff" font-size="33">
+    <!-- Input devices and replay source -->
+    <g fill="#85f5ff">
+      <text textLength="202" lengthAdjust="spacingAndGlyphs" x="426" y="53" font-size="32">Built-in inputs</text>
+      <text textLength="147" lengthAdjust="spacingAndGlyphs" x="156" y="219">Keyboard</text>
+      <text textLength="94" lengthAdjust="spacingAndGlyphs" x="425" y="219">Touch</text>
+      <text textLength="142" lengthAdjust="spacingAndGlyphs" x="694" y="219">.WAgame</text>
+    </g>
+    <g fill="#ffdd4c">
+      <text textLength="264" lengthAdjust="spacingAndGlyphs" x="1233" y="53" font-size="32">Inputs we can add</text>
+      <text textLength="163" lengthAdjust="spacingAndGlyphs" x="963" y="219">DualSense</text>
+      <text textLength="221" lengthAdjust="spacingAndGlyphs" x="1232" y="219">Online players</text>
+      <text textLength="31" lengthAdjust="spacingAndGlyphs" x="1500" y="219">AI</text>
+    </g>
+    <g fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <g stroke="#7cf4ff">
+        <rect x="123" y="118" width="65" height="42" rx="1"/>
+        <path d="M134 128h1m11 0h1m11 0h1m11 0h3 M134 138h1m11 0h1m11 0h1m11 0h3 M144 149h23"/>
+        <path d="M430 163h-14l-19-24q-2-5 4-7l13 8v-22a7 7 0 0 1 14 0v15q5-7 12 0l11 6v10l-9 14Z"/>
+        <path d="M675 111h25l14 14v43h-39Z M700 111v16h14 M689 135v20l16-10Z"/>
+      </g>
+      <g stroke="#ffda45">
+        <path d="M946 152l-9 10q-12 5-9-11l7-25q3-10 13-9h29q10-1 13 9l7 25q3 16-9 11l-9-10Z M941 134h15m-7.5-7.5v15 M975 138h1m6-10h1"/>
+        <circle cx="1232" cy="138" r="27"/>
+        <path d="M1205 138h54M1232 111q-25 27 0 54 25-27 0-54Z"/>
+        <path d="M1475 125h51v37h-51Z M1500 125v-13m-3 0h6M1488 139v3m24-3v3m-17 10h10M1468 139v9m65-9v9"/>
+      </g>
+    </g>
+    <!-- Commands enter the shared simulation -->
+    <g stroke="#add1e6" stroke-width="5" fill="none">
+      <path d="M156 247v25h1345v-25M425 247v25m269-25v25m269-25v25m269-25v25M828 272v48"/>
+      <path d="M548 627v-31h559v31M828 498v31"/>
+    </g>
+    <path fill="#add1e6" d="M814 315h28l-14 17Z M534 625h28l-14 17Z M1093 625h28l-14 17Z"/>
+    <rect x="271" y="342" width="1113" height="161" rx="28" fill="#060911" filter="url(#shadow)"/>
+    <rect x="275" y="343" width="1105" height="155" rx="25" fill="url(#engine)" stroke="#0a1119" stroke-width="3"/>
+    <rect x="275" y="343" width="1105" height="155" rx="25" fill="url(#coral)"/>
+    <rect x="276" y="344" width="1103" height="153" rx="24" fill="none" stroke="url(#highlight)" stroke-width="2"/>
+    <g fill="#151c27">
+      <text textLength="550" lengthAdjust="spacingAndGlyphs" x="828" y="407" font-size="51">OpenWorms simulator</text>
+      <text textLength="769" lengthAdjust="spacingAndGlyphs" x="828" y="460">Rust / 50 ticks per second / Deterministic physics</text>
+    </g>
+    <text textLength="211" lengthAdjust="spacingAndGlyphs" x="828" y="574" font-size="40">Game state</text>
+    <!-- Two independent consumers of game state -->
+    <g fill="#080d16" filter="url(#shadow)">
+      <rect x="50" y="652" width="935" height="252" rx="24"/>
+      <rect x="1015" y="652" width="590" height="252" rx="24"/>
+    </g>
+    <rect x="52" y="652" width="931" height="250" rx="23" fill="url(#graphics)" stroke="#40f6fa" stroke-width="4"/>
+    <rect x="1017" y="652" width="586" height="250" rx="23" fill="url(#tools)" stroke="#a1b1e6" stroke-width="4"/>
+    <path d="M102 800H932" stroke="#61a9bc" stroke-width="2"/>
+    <path d="M1069 800H1552" stroke="#8491b7" stroke-width="2"/>
+    <text textLength="313" lengthAdjust="spacingAndGlyphs" x="518" y="710" font-size="42" fill="#7cf9ff">Graphics packs</text>
+    <text textLength="515" lengthAdjust="spacingAndGlyphs" x="518" y="764">Minimal / Legacy / Your own pack</text>
+    <text textLength="609" lengthAdjust="spacingAndGlyphs" x="518" y="857">Desktop apps / Web browsers / Phones</text>
+    <text textLength="297" lengthAdjust="spacingAndGlyphs" x="1310" y="710" font-size="42" fill="#d2deff">Headless tools</text>
+    <text textLength="326" lengthAdjust="spacingAndGlyphs" x="1310" y="764">No graphics required</text>
+    <text textLength="399" lengthAdjust="spacingAndGlyphs" x="1310" y="857">Replay checks / Statistics</text>
+  </g>
+</svg>

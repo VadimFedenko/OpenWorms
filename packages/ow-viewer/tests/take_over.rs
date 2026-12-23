@@ -8,7 +8,9 @@ fn demo(at: usize) -> OwnedViewer {
 }
 fn scripted(at: usize, edit: impl FnOnce(&mut Vec<ow_formats::ReplayMessage>)) -> OwnedViewer {
     let mut replay = ow_setup::ReplayLimits::NATIVE
-        .parse(include_bytes!("../../../apps/web/site/demo.WAgame"))
+        .parse(include_bytes!(
+            "../../../tests/fixtures/quartz-slate.WAgame"
+        ))
         .unwrap();
     edit(&mut replay.replay_events);
     let (game, _) = ow_setup::prepare_replay(replay, Default::default(), |_| Ok(None)).unwrap();
@@ -1157,7 +1159,9 @@ fn home_tracks_a_moving_worm_and_returns_after_a_drag() {
 
 fn armed_demo() -> OwnedViewer {
     let mut replay = ow_setup::ReplayLimits::NATIVE
-        .parse(include_bytes!("../../../apps/web/site/demo.WAgame"))
+        .parse(include_bytes!(
+            "../../../tests/fixtures/quartz-slate.WAgame"
+        ))
         .unwrap();
     for w in &mut replay.header.setup.scheme.weapons {
         w.ammo = 1;

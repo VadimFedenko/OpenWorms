@@ -25,7 +25,7 @@ jobs:
       - name: Replay the synthetic demo to its end
         shell: pwsh
         run: |
-          $result = cargo run --locked --release -p openworms-cli -- apps/web/site/demo.WAgame
+          $result = cargo run --locked --release -p openworms-cli -- tests/fixtures/quartz-slate.WAgame
           if ($LASTEXITCODE -ne 0 -or $result -ne 'position=1600 frame=1600 sync=0 opening=NotRequired') {
             throw "Unexpected demo result: $result"
           }

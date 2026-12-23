@@ -376,6 +376,7 @@ impl Graphic {
             center: (canvas.width / 2, canvas.height / 2),
             zoom_256: 256,
             hud: true,
+            hud_percent: 0,
         };
         let style = SpriteStyle::default();
         self.draw(

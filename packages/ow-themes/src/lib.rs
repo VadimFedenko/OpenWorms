@@ -16,6 +16,7 @@ pub use chat::chat_height;
 pub mod contours;
 pub mod external;
 mod font;
+mod hud_scale;
 mod legacy;
 pub mod mask_recipe;
 mod mask_terrain;
@@ -38,6 +39,8 @@ pub struct Viewport {
     pub center: (i32, i32),
     pub zoom_256: i32,
     pub hud: bool,
+    /// Explicit overlay scale. Zero keeps the pack's native layout policy.
+    pub hud_percent: u16,
 }
 
 impl Viewport {
@@ -78,7 +81,7 @@ pub struct HudFeedback {
 }
 
 /// Team labels, timers and other overlays, independent of world drawing.
-pub trait UIPack {
+pub trait UiPack {
     /// Weapon under the pointer in the last rendered HUD, in logical HUD pixels.
     fn weapon_at(&self, _x: i32, _y: i32) -> Option<i32> {
         None

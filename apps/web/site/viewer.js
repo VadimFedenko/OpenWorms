@@ -5,15 +5,32 @@ import {controls} from './controls.js';
 import {matchSound} from './sound.js';
 import {library} from './library.js';
 import {connect} from './gpu.js';
-import init, {canvas_shader, GraphicsSource, PendingReplay, header_info, set_viewer_language} from './openworms_web.js';
+import {displaySettings} from './display.js';
+import init, {SoundFiles, canvas_shader, GraphicsSource, PendingReplay, set_viewer_language} from './openworms_web.js';
 
 const byId = id => document.getElementById(id);
 const canvas = document.querySelector('canvas');
 const bar = timeline(byId('seek'), at => command(v => { if (!v.local()) v.seek(at); }));
-function settings(open) {
+const tabs = byId('settings').querySelectorAll('.settings-nav button');
+function showPane(id) {
+  for (const tab of tabs) {
+    const panel = byId(tab.getAttribute('aria-controls'));
+    panel.hidden = panel.id !== id;
+    tab.setAttribute('aria-pressed', String(!panel.hidden));
+  }
+}
+for (const tab of tabs) tab.onclick = () => showPane(tab.getAttribute('aria-controls'));
+function settings(open, pane) {
+  if (pane) showPane(pane);
+  if (open) {
+    input?.releaseAll();
+    dirty = true;
+    byId('name').title = byId('name').textContent;
+  }
   byId('settings').hidden = !open;
   byId('gear').setAttribute('aria-expanded', String(open));
 }
+byId('closeSettings').onclick = () => { settings(false); byId('gear').focus(); };
 byId('gear').onclick = () => settings(byId('settings').hidden);
 document.addEventListener('pointerdown', e => {
   if (!e.target.closest('#settings,#gear,dialog')) settings(false);
@@ -47,7 +64,7 @@ async function load(file) {
     await ready;
     file = await file;
     if (file && file.size > 32*1024*1024) throw Error(t("web.file_size"));
-    const source = file || await fetch('./demo.WAgame');
+    const source = file || await fetch('./demo.WAgame?v=a2709758', {cache:'no-cache'});
     if (!file && !source.ok) throw Error(t("web.demo_failed"));
     const bytes = new Uint8Array(await source.arrayBuffer());
     if (request !== serial) return;
@@ -69,15 +86,14 @@ async function load(file) {
     resetGraphicsChoice();
     input?.releaseAll();
     viewer?.free();
-    next.resize_viewport(canvas.width, canvas.height);
+    display.attach(next);
     viewer = next;
     input?.afterLoad();
-    sound.level();
+    sound.reload();
     image = null;
     last = 0;
     dirty = true;
     report('');
-    byId('name').textContent = file?.name || t("web.demo_label", {name:"Quartz vs Slate"});
     replayFileName = file?.name;
     refreshTitle();
     bar.reset();
@@ -94,9 +110,29 @@ async function load(file) {
 }
 
 let input, gpu, gpuCanvas, programs, programModule, replayFileName, loadingReplay = false;
+const display = displaySettings(canvas.parentElement, (width, height) => {
+  programs?.invalidate();
+  for (const target of [canvas, gpuCanvas]) {
+    if (!target) continue;
+    target.width = width;
+    target.height = height;
+  }
+  image = null;
+}, () => { dirty = true; });
+byId('hudVisible').onchange = e => {
+  if (viewer && e.target.checked !== viewer.hud_visible())
+    command(v => v.dispatch_action('hud', 0, true, 0));
+};
+for (const button of byId('settings').querySelectorAll('[data-command]')) {
+  const action = button.dataset.command;
+  button.onclick = () => {
+    command(v => action === 'chat' ? v.toggle_chat() : v.dispatch_action(action, 0, true, 0));
+    if (action === 'weapon_panel' || action === 'chat') settings(false);
+  };
+}
 function refreshTitle() {
   if (!viewer) return;
-  byId('name').textContent = replayFileName || t("web.demo_label", {name:"Quartz vs Slate"});
+  byId('name').textContent = replayFileName || t("web.demo");
   document.title = t("web.active_title", {version:viewer.caption(),file:byId("name").textContent});
 }
 
@@ -151,7 +187,6 @@ async function previewProgram(name, bytes, pack, transaction) {
     selected: name => {
       byId('style').textContent = name;
       byId('packNotice').textContent = '';
-      byId('gpu').disabled = false;
       graphicsMenu.value = '';
       report('');
     },
@@ -168,14 +203,11 @@ function software(reason) {
   previous?.close();
   gpuCanvas?.remove();
   canvas.hidden=false;
-  byId('gpu').textContent='WebGPU';
   dirty=true;
   if(reason)report(reason);
 }
-byId('gpu').onclick=async()=>{
+async function enableGpu(){
   programs?.invalidate();
-  if(gpu){software();return;}
-  byId('gpu').disabled=true;
   try{
     await ready;
     const candidate=canvas.cloneNode(false);
@@ -185,12 +217,10 @@ byId('gpu').onclick=async()=>{
     gpuCanvas=candidate;
     canvas.after(candidate);
     canvas.hidden=true;
-    byId('gpu').textContent=t("web.software");
     report('');
     dirty=true;
   }catch(e){software(e);}
-  finally{byId('gpu').disabled=false;}
-};
+}
 function paint(now, contours) {
   const prepare = () => {
     if (contours) viewer.prepare_contours(canvas.width, canvas.height, contours);
@@ -220,6 +250,7 @@ function frame(now) {
   last = now;
   try {
     bar.update(viewer,now);
+    if (viewer.ease_camera(delta)) dirty = true;
     if (!dirty && viewer.paused() && !viewer.seeking() && !viewer.hud_repaint()) return;
     const start = performance.now();
     viewer.tick(now, delta, viewer.seeking()?7:40);
@@ -232,13 +263,18 @@ function frame(now) {
     }
     const local = viewer.local(), paused = viewer.paused() || viewer.ended();
     input?.update();
+    if (!byId('settings').hidden) {
+      const shown = viewer.hud_visible();
+      byId('hudVisible').checked = shown;
+      byId('hudScale').disabled = !shown;
+    }
     const play = byId('play');
     play.title = t(viewer.ended() && !local ? 'toolbar.restart' : paused ? 'toolbar.play' : 'toolbar.pause');
     play.setAttribute('aria-label', play.title);
     play.querySelector('path').setAttribute('d', paused ? 'M6 3v14l11-7z' : 'M5 4h3v12H5zm7 0h3v12h-3z');
     play.disabled = local && viewer.ended();
     byId('events').inert = local;
-    for (const id of ['previous','turn','seek','speed','step']) byId(id).disabled = local;
+    for (const id of ['previous','turn','seek','speed']) byId(id).disabled = local;
     byId('take').disabled = !local && !viewer.can_take_over();
     byId('take').querySelector('span').textContent = t(local ? 'toolbar.return_short' : 'toolbar.take_over');
     byId('take').title = t(local ? 'web.return' : 'web.take_over');
@@ -248,7 +284,6 @@ function frame(now) {
     byId('seek').setAttribute('aria-valuetext',time(viewer.position()));
     byId('length').textContent = (viewer.exact()?'':'≈')+time(viewer.length());
     if (!viewer.seeking()) byId('seek').value = viewer.position();
-    byId('stats').textContent = t("web.stats", {status:viewer.status(), opening:viewer.opening_status()});
     const warning = viewer.warning();
     byId('warning').hidden = !warning;
     byId('warning').textContent = warning;
@@ -271,15 +306,16 @@ function command(action) {
   action(viewer);
   dirty = true;
 }
-byId('demo').onclick = () => load();
 byId('open').onclick = () => byId('file').click();
 byId('file').onchange = e => {
-  if (e.target.files.length) load(e.target.files[0]);
+  if (e.target.files.length) {
+    byId('open').blur();
+    load(e.target.files[0]);
+  }
   e.target.value = '';
 };
 byId('play').onclick = () => { input?.releaseAll(); command(v => v.toggle()); };
 byId('speed').onclick = () => command(v => v.speed());
-byId('step').onclick = () => command(v => v.step());
 byId('take').onclick = () => {
   input?.releaseAll();
   command(v => v.take_over());
@@ -323,16 +359,6 @@ document.addEventListener('pointermove', e => {
   }
 });
 document.addEventListener('lostpointercapture', () => { chatDrag = undefined; });
-function aim(e) {
-  if (!viewer?.local() || viewer.paused() || !e.target.matches('canvas') || chatDrag || e.defaultPrevented || (e.type==='pointerdown' && e.button !== 0)) return;
-  const box = e.target.getBoundingClientRect();
-  const scale = Math.min(box.width/canvas.width,box.height/canvas.height);
-  const x = (e.clientX-box.left-box.width/2)/scale+canvas.width/2;
-  const y = (e.clientY-box.top-box.height/2)/scale+canvas.height/2;
-  if (x>=0 && y>=0 && x<canvas.width && y<canvas.height) viewer.point(x,y,e.type==='pointerdown');
-}
-document.addEventListener('pointermove',aim);
-document.addEventListener('pointerdown',aim);
 let packRequest = 0;
 let loadedCatalog;
 let activeChoice = '';
@@ -357,28 +383,24 @@ function configureGraphics(name, note = '') {
   byId('packNotice').textContent = note;
   canvas.style.visibility = name ? '' : 'hidden';
   if (gpuCanvas) gpuCanvas.style.visibility = canvas.style.visibility;
-  byId('gpu').disabled = !name;
   dirty = true;
 }
 function resetGraphicsChoice() {
   packRequest++;
-  sound.stop();
   activeChoice = '';
   graphicsMenu.value = activeChoice;
   configureGraphics('', noGraphics());
 }
-const browserLibrary = library(load,header_info,report,async read => {
+const browserLibrary = library(async read => {
   if (programs?.overrides()) throw Error(t("web.stop_program_first"));
   if (!viewer || loadingReplay) throw Error(t('web.open_first'));
   if (!await selectGraphics('legacy', true, {read, hasArtwork:true})) return false;
   originalGraphics = true;
   cachedSource = resource;
-  sound.stop();
   return true;
 });
-byId('gameFolder').onclick=()=>browserLibrary.promptGame(activeChoice === 'minimal');
 const {resource} = browserLibrary;
-const sound = matchSound(byId('sound'),byId('volume'),()=>viewer,resource,report);
+const sound = matchSound(byId('sound'),byId('volume'),()=>viewer,browserLibrary.audioReader,report,SoundFiles);
 async function readCatalog() {
   const response = await fetch(new URL('catalog.json', rootGraphics));
   if (response.status === 404) return null;
@@ -445,6 +467,7 @@ async function selectGraphics(id, remember = false, folder) {
   if (!viewer) return false;
   if (id === 'legacy' && !folder && !originalGraphics) {
     input?.releaseAll();
+    if (await browserLibrary.restoreGame()) return true;
     browserLibrary.promptGame(activeChoice === 'minimal');
     return false;
   }
@@ -557,19 +580,17 @@ async function importGraphics(file, source = file.name, moduleFile) {
 }
 byId('manifest').onclick=()=>byId('packFile').click();
 byId('packFile').onchange=e=>{
-  const file=e.target.files[0];
-  e.target.value='';
-  if (file) importGraphics(file);
-};
-byId('packFolderButton').onclick=()=>byId('packFolder').click();
-byId('packFolder').onchange=e=>{
   const files=Array.from(e.target.files);
   e.target.value='';
-  const manifests=files.filter(file=>/^pack\.toml$/i.test(file.name));
-  const modules=files.filter(file=>/^draw\.wasm$/i.test(file.name));
-  if (modules.length>1) return report(t("web.graphics_module_duplicate"));
-  if (manifests.length!==1) return report(t("web.graphics_manifest_folder"));
-  importGraphics(manifests[0], manifests[0].name, modules[0]);
+  if (!files.length) return;
+  if (files.length===1 && /\.(toml|zip)$/i.test(files[0].name)) {
+    importGraphics(files[0]);
+    return;
+  }
+  const manifest=files.find(file=>/^pack\.toml$/i.test(file.name));
+  const module=files.find(file=>/^draw\.wasm$/i.test(file.name));
+  if (files.length!==2 || !manifest || !module) return report(t('web.graphics_folder_incomplete'));
+  importGraphics(manifest,manifest.name,module);
 };
 export async function start() {
   ready = init().then(wasm => { memory = wasm.memory; });
@@ -579,12 +600,11 @@ export async function start() {
     refreshTitle();
     showGraphicsChoices();
     sound.relabel();
-    browserLibrary.relabel();
     bar.relabel(viewer);
     dirty = true;
   });
   input = controls({
-    current: () => viewer, command, refresh: () => sound.level(), settings, canvas, dirty: () => { dirty = true; },
+    current: () => viewer, draggingChat: () => Boolean(chatDrag), command, refresh: () => sound.level(), settings, canvas, dirty: () => { dirty = true; },
     graphics: () => {
       const options = [...graphicsMenu.options].filter(option => !option.disabled);
       if (!options.length) return;
@@ -592,7 +612,11 @@ export async function start() {
       return selectGraphics(options[(at+1)%options.length].value,true);
     },
   });
+  display.start(() => viewer);
   await load();
-  if (viewer && !originalGraphics) browserLibrary.promptGame(activeChoice === 'minimal');
+  if (new URLSearchParams(location.search).has('webgpu')) await enableGpu();
+  if (viewer && !originalGraphics && (!preferredChoice || preferredChoice === 'legacy') &&
+      !await browserLibrary.restoreGame())
+    browserLibrary.promptGame(activeChoice === 'minimal');
   requestAnimationFrame(frame);
 }

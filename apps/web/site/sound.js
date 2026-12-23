@@ -1,129 +1,155 @@
 // SPDX-License-Identifier: 0BSD
 const {text:t,detail} = globalThis.openWormsLocale;
 
-import {SoundFiles} from './openworms_web.js';
-
 // A gesture opens the device. Match data and WAVs stay on this machine.
-export function matchSound(button, slider, current, resource, report) {
+export function matchSound(button, slider, current, audioReader, report, SoundFiles) {
   const supported = typeof AudioContext === 'function' && typeof AudioWorkletNode === 'function'
     && typeof BaseAudioContext === 'function' && 'audioWorklet' in BaseAudioContext.prototype;
-  button.disabled = !supported;
-  let context, output, muted = false, serial = 0;
-  let gain;
   const key = 'openworms.replayVolume';
-  try { slider.value = localStorage.getItem(key) ?? '100'; } catch {}
+  let last = 100, volume = 0, serial = 0;
+  let context, output, gain, loading = false;
+  let pendingFrames = 0, needsFlush = false;
+  try {
+    const saved = Number(localStorage.getItem(key));
+    if (Number.isInteger(saved) && saved > 0 && saved <= 100) last = saved;
+  } catch {}
+
+  const audible = () => !!output && volume > 0 && context.state === 'running';
   function level() {
-    const value = slider.valueAsNumber;
+    const playing = audible();
+    const value = loading || playing ? volume : 0;
+    slider.value = String(value);
     slider.style.setProperty('--level',value+'%');
     slider.title = t('web.audio_volume',{percent:value});
-    slider.disabled = !!current()?.local();
-    if (gain) gain.gain.value = slider.disabled ? 1 : value/100;
-    button.classList.toggle('on',!!output && !muted && (slider.disabled || value>0));
-  }
-  function status(label) {
-    button.title = t(label);
+    button.disabled = slider.disabled = !supported || !current();
+    button.classList.toggle('on',playing);
+    button.setAttribute('aria-busy',String(loading));
+    button.title = t(!supported ? 'web.audio_unsupported' : loading ? 'web.audio_loading' :
+      playing ? 'web.mute' : output ? 'web.unmute' : 'web.sound_enable');
     button.setAttribute('aria-label',button.title);
-    level();
+    if (gain) gain.gain.value = value/100;
   }
-  slider.oninput = () => {
-    level();
-    try { localStorage.setItem(key, slider.value); } catch {}
-  };
-  function relabel() {
-    status(!supported ? 'web.audio_unsupported' :
-      output ? (muted ? 'web.unmute' : 'web.mute') : 'web.sound_enable');
-  }
-  relabel();
-  let pendingFrames = 0, needsFlush = false;
   function reset() {
     if (needsFlush) output?.port.postMessage(null);
     needsFlush = false;
   }
-  function stop() {
+  function disconnect() {
     serial++;
-    current()?.disable_sound();
+    loading = false;
     output?.disconnect();
     output?.port.close();
-    output = null;
-    muted = false;
+    output = gain = null;
     pendingFrames = 0;
     needsFlush = false;
+  }
+  function stop() {
+    disconnect();
+    current()?.disable_sound();
+    volume = 0;
     context?.close().catch(()=>{});
     context = null;
-    gain = null;
-    relabel();
-    button.disabled = !supported;
+    level();
   }
-  button.onclick = async () => {
-    if (output) {
-      const id = serial;
-      button.disabled = true;
-      muted = !muted;
-      current()?.mute_sound(muted);
-      reset();
-      try {
-        if (muted) await context.suspend(); else await context.resume();
-        if (id === serial) relabel();
-      } catch (error) {
-        if (id === serial) { stop(); report(t('notice.sound_unavailable',{error:detail(error)})); }
-      } finally {
-        if (id === serial) button.disabled = false;
-      }
-      return;
-    }
+  function fail(error) {
+    stop();
+    report(t('notice.sound_unavailable',{error:detail(error)}));
+  }
+  function resume(active) {
+    // A browser can defer resume indefinitely. Keep the controls usable meanwhile.
+    active.resume().catch(error => { if (context === active) fail(error); });
+  }
+  async function start() {
     const viewer = current();
-    if (!viewer) return;
+    if (!viewer || loading) return;
     const id = ++serial;
+    const valid = () => id === serial && viewer === current();
+    loading = true;
+    level();
     let files;
-    button.disabled = true;
     try {
-      context = new AudioContext();
-      await context.resume();
-      if (id !== serial) return;
-      await context.audioWorklet.addModule('./pcm-worklet.js');
-      if (id !== serial) return;
+      if (!context) {
+        const active = context = new AudioContext();
+        active.onstatechange = () => { if (active === context) level(); };
+        resume(active);
+        await active.audioWorklet.addModule('./pcm-worklet.js');
+        if (!valid()) return;
+      }
+      const read = await audioReader(valid);
+      if (!valid()) return;
+      if (!read) { stop(); return; }
       files = new SoundFiles();
       for (const path of viewer.sound_paths()) {
-        const bytes = await resource(path);
-        if (id !== serial) return;
+        const bytes = await read(path);
+        if (!valid()) return;
         if (bytes) files.supply(path, bytes);
       }
-      const node = new AudioWorkletNode(context, 'openworms-pcm', {
-        numberOfInputs:0, numberOfOutputs:1, outputChannelCount:[2],
-      });
       const bank = files;
       files = null; // wasm-bindgen moves ownership, including on failure.
       viewer.enable_sound(bank, context.sampleRate);
+      const node = output = new AudioWorkletNode(context, 'openworms-pcm', {
+        numberOfInputs:0, numberOfOutputs:1, outputChannelCount:[2],
+      });
       node.port.onmessage = ({data: releasedFrames}) => {
         if (output === node) pendingFrames -= releasedFrames;
       };
       node.onprocessorerror = () => {
         if (output === node) { stop(); report(t('web.audio_stopped')); }
       };
-      output = node;
       gain = context.createGain();
       output.connect(gain).connect(context.destination);
-      relabel();
+      loading = false;
+      level();
       report('');
     } catch (error) {
-      if (id === serial) { stop(); report(t('notice.sound_unavailable',{error:detail(error)})); }
+      if (valid()) fail(error);
     } finally {
       files?.free();
-      if (id === serial) button.disabled = false;
     }
-  };
+  }
+  function setVolume(value) {
+    if (!supported || !current()) return;
+    if (value) {
+      last = value;
+      try { localStorage.setItem(key,String(last)); } catch {}
+    }
+    const wasMuted = !volume;
+    volume = value;
+    if (loading && !value) { stop(); return; }
+    if (output) {
+      if (wasMuted !== (value === 0)) {
+        current().mute_sound(!value);
+        reset();
+      }
+      if (value && context.state !== 'running') resume(context);
+    } else if (value && !loading) {
+      return start();
+    }
+    level();
+  }
+  button.onclick = () => setVolume(loading || audible() ? 0 : last);
+  slider.oninput = () => setVolume(slider.valueAsNumber);
+  level();
   return {
-    stop, reset, level, relabel,
+    stop, reset, level, relabel:level,
+    reload() {
+      if (loading) {
+        const requested = volume;
+        stop();
+        return setVolume(requested);
+      }
+      disconnect();
+      if (volume) return start();
+      level();
+    },
     visibility() {
       reset();
-      if (!context || !output || muted) return;
       const active = context;
-      (document.hidden ? active.suspend() : active.resume()).catch(error => {
-        if (active === context) { stop(); report(t('notice.sound_unavailable',{error:detail(error)})); }
-      });
+      if (!active) return;
+      if (!document.hidden) resume(active);
+      else active.suspend().catch(error => { if (context === active) fail(error); });
     },
     play(viewer) {
-      if (!output || muted || context.state !== 'running') return;
+      if (!output || !volume || context.state !== 'running') return;
       const pcm = viewer.take_sound();
       const frames = pcm.length / 2;
       if (!frames) return;

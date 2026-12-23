@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 //! Data-driven mask terrain, object shapes, cues and overlays.
 use crate::{
-    Canvas, GraphicsPack, TextHud, UIPack, Viewport,
+    Canvas, GraphicsPack, TextHud, UiPack, Viewport,
     mask_terrain::{Land, MaskColours},
     raster::SpriteCanvas,
     shape_objects as objects,
@@ -115,6 +115,7 @@ impl PreparedMask {
                 Stage::Shapes => {
                     for (index, objects) in s.body_layers().into_iter().enumerate() {
                         if index == 1
+                            && v.hud_percent == 0
                             && let Some(ui) = &self.ui
                         {
                             ui.world_labels(&mut c, s, v);
@@ -183,6 +184,9 @@ impl PreparedMask {
 }
 
 impl GraphicsPack for PreparedMask {
+    fn hud_size(&self, view: Viewport) -> (usize, usize) {
+        view.scaled_hud()
+    }
     fn hud_feedback(&self) -> crate::HudFeedback {
         self.ui
             .as_ref()

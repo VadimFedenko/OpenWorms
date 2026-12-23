@@ -4,14 +4,9 @@ Copy the Minimal folder beside the original in `User/Mods/Graphics/`. Give the
 copy a unique `id` and a display `name` in `pack.toml`. Change `colours.terrain`
 to `0x4080ea` for an easy check: dry land should turn blue.
 
-- **Desktop:** restart the viewer to discover a new folder. Choose your pack
-  with the graphics control (G by default), right-click it to reload the current
-  pack after editing, or open it directly with
-  `openworms.exe --theme "path/to/your-pack" replay.WAgame`.
-- **Web:** open a replay, then import the folder, the manifest or a ZIP with
-  `pack.toml` at its root. Choose the same files again after editing. Local
-  imports do not need a website rebuild. A rejected edit leaves the current
-  graphics, camera and timeline in place.
+On Windows, restart the viewer to discover your pack. Press G during playback to cycle packs. After editing, right-click the graphics control to reload. To test a data-only pack directly, run `openworms.exe --theme "path/to/your-pack" replay.WAgame`.
+
+In the browser, open **Settings → Display → Load Custom GraphicsPack** and select the edited `pack.toml` or a ZIP with the manifest at its root. Select the file again after editing. You can try changes without rebuilding the website.
 
 Minimal draws from the game's terrain mask and object state, without original
 artwork. The comments in its manifest cover layers, shapes, cues and the text
@@ -22,10 +17,7 @@ Legacy instead binds the built-in indexed drawing layers to artwork from the
 player's selected W:A installation. Its manifest explains the sprite, icon
 and HUD bindings. Do not copy original game archives into a pack.
 
-Version 2 configures existing drawing layers and HUD elements. Importing a
-folder or ZIP does not load a new renderer, pack-local PNGs, or shaders.
-
-
+Version 2 manifests configure the existing drawing layers and HUD elements. The viewer ignores pack-local PNGs and shaders.
 
 ## Draw a vector worm
 
@@ -58,20 +50,4 @@ path needs the same point count. Its points blend back to `rest` using the
 worm's landing-pose phase, so the shape is reproducible after seeking even
 without playing the intervening frames. The usual worm colour still applies.
 
-This table is for mask-based packs, not the Legacy sprite recipe. It needs no
-executable code.
-
-For custom drawing logic, a pack can optionally provide closed cubic contours
-for worm bodies. Put a compatible `draw.wasm` next to `pack.toml`, and declare it:
-
-```toml
-[program]
-module = "draw.wasm"
-```
-
-Open the pack folder or ZIP explicitly. On Windows, drop it on the replay
-window or use Ctrl+Shift+G for a ZIP or manifest. In the browser use
-**Graphics folder** or **Graphics file or ZIP** (with both files at the archive
-root). The viewer asks for consent before running the module. Installing the
-files alone never runs code. This interface is for visual contours, not
-modifying gameplay, and is not yet a stable plug-in API.
+Use `[worm_path]` with mask-based packs like Minimal. Legacy draws sprites instead. For custom contour logic, see the [WebAssembly drawing interface](https://github.com/VadimFedenko/OpenWorms/blob/main/apps/desktop/graphics-runtime/README.md).

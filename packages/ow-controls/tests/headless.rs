@@ -11,7 +11,9 @@ fn start() -> RoundWorld {
 fn start_with_weapons(armed: bool) -> RoundWorld {
     // Use only the map and initial round setup. No command stream is played.
     let mut replay = ow_setup::ReplayLimits::NATIVE
-        .parse(include_bytes!("../../../apps/web/site/demo.WAgame"))
+        .parse(include_bytes!(
+            "../../../tests/fixtures/quartz-slate.WAgame"
+        ))
         .unwrap();
     if armed {
         for weapon in &mut replay.header.setup.scheme.weapons {

@@ -1,0 +1,391 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 512" width="1024" height="512">
+  <defs>
+
+
+
+    <linearGradient id="grad-open" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="188">
+      <stop offset="0%" stop-color="#e3f6fa" />
+      <stop offset="32%" stop-color="#9be0ec" />
+      <stop offset="68%" stop-color="#45c2d6" />
+      <stop offset="100%" stop-color="#00a8c2" />
+    </linearGradient>
+
+
+    <linearGradient id="grad-worms" gradientUnits="userSpaceOnUse" x1="0" y1="195" x2="0" y2="405">
+      <stop offset="0%" stop-color="#ffea24" />
+      <stop offset="20%" stop-color="#fed003" />
+      <stop offset="48%" stop-color="#fe800f" />
+      <stop offset="76%" stop-color="#fd3339" />
+      <stop offset="100%" stop-color="#fc045b" />
+    </linearGradient>
+
+
+    <linearGradient id="grad-hazard-orb" gradientUnits="userSpaceOnUse" x1="374" y1="224" x2="374" y2="480">
+      <stop offset="0%" stop-color="#ffe228" />
+      <stop offset="28%" stop-color="#ffc102" />
+      <stop offset="56%" stop-color="#fe9802" />
+      <stop offset="78%" stop-color="#fc6801" />
+      <stop offset="100%" stop-color="#ff8606" />
+    </linearGradient>
+
+
+    <linearGradient id="grad-hazard-blades" gradientUnits="userSpaceOnUse" x1="374" y1="233" x2="374" y2="386">
+      <stop offset="0%" stop-color="#de0248" />
+      <stop offset="46%" stop-color="#9a0240" />
+      <stop offset="78%" stop-color="#69013c" />
+      <stop offset="100%" stop-color="#3d002c" />
+    </linearGradient>
+
+
+    <radialGradient id="grad-gloss-orb" cx="40%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92" />
+      <stop offset="55%" stop-color="#fff4a3" stop-opacity="0.48" />
+      <stop offset="100%" stop-color="#ffe247" stop-opacity="0" />
+    </radialGradient>
+
+
+    <linearGradient id="grad-gloss-drip" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff8bf" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#ffcb47" stop-opacity="0.1" />
+    </linearGradient>
+
+
+
+
+    <filter id="fx-open-outline" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="512">
+
+      <feMorphology in="SourceAlpha" operator="erode" radius="3" result="openEroded" />
+      <feComposite in="SourceAlpha" in2="openEroded" operator="out" result="openInnerRimMask" />
+      <feFlood flood-color="#d8f8ff" flood-opacity="0.72" result="openRimColor" />
+      <feComposite in="openRimColor" in2="openInnerRimMask" operator="in" result="openInnerRim" />
+      <feComposite in="openInnerRim" in2="SourceGraphic" operator="over" result="openWithRim" />
+
+
+      <feMorphology in="SourceAlpha" operator="dilate" radius="6.5" result="openDilate" />
+      <feGaussianBlur in="openDilate" stdDeviation="2.5" result="openBlur" />
+      <feComponentTransfer in="openBlur" result="openOuterMask">
+        <feFuncA type="linear" slope="14" intercept="-5.5" />
+      </feComponentTransfer>
+      <feFlood flood-color="#002a3a" flood-opacity="1" result="openOuterColor" />
+      <feComposite in="openOuterColor" in2="openOuterMask" operator="in" result="openOuterStroke" />
+
+      <feMerge>
+        <feMergeNode in="openOuterStroke" />
+        <feMergeNode in="openWithRim" />
+      </feMerge>
+    </filter>
+
+
+    <filter id="fx-worms-outline" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="512">
+
+      <feMorphology in="SourceAlpha" operator="erode" radius="3" result="wormsEroded" />
+      <feComposite in="SourceAlpha" in2="wormsEroded" operator="out" result="wormsInnerRimMask" />
+      <feFlood flood-color="#fff4cc" flood-opacity="0.52" result="wormsRimColor" />
+      <feComposite in="wormsRimColor" in2="wormsInnerRimMask" operator="in" result="wormsInnerRim" />
+      <feComposite in="wormsInnerRim" in2="SourceGraphic" operator="over" result="wormsWithRim" />
+
+
+      <feMorphology in="SourceAlpha" operator="dilate" radius="7.5" result="wormsDilate" />
+      <feGaussianBlur in="wormsDilate" stdDeviation="3" result="wormsBlur" />
+      <feComponentTransfer in="wormsBlur" result="wormsOuterMask">
+        <feFuncA type="linear" slope="14" intercept="-5.5" />
+      </feComponentTransfer>
+      <feFlood flood-color="#430031" flood-opacity="1" result="wormsOuterColor" />
+      <feComposite in="wormsOuterColor" in2="wormsOuterMask" operator="in" result="wormsOuterStroke" />
+
+      <feMerge>
+        <feMergeNode in="wormsOuterStroke" />
+        <feMergeNode in="wormsWithRim" />
+      </feMerge>
+    </filter>
+
+
+    <filter id="fx-hazard-outline" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="512">
+
+      <feMorphology in="SourceAlpha" operator="erode" radius="2.5" result="hazEroded" />
+      <feComposite in="SourceAlpha" in2="hazEroded" operator="out" result="hazInnerRimMask" />
+      <feFlood flood-color="#ffef99" flood-opacity="0.55" result="hazRimColor" />
+      <feComposite in="hazRimColor" in2="hazInnerRimMask" operator="in" result="hazInnerRim" />
+      <feComposite in="hazInnerRim" in2="SourceGraphic" operator="over" result="hazWithRim" />
+
+
+      <feMorphology in="SourceAlpha" operator="dilate" radius="7" result="hazDilate" />
+      <feGaussianBlur in="hazDilate" stdDeviation="2.8" result="hazBlur" />
+      <feComponentTransfer in="hazBlur" result="hazOuterMask">
+        <feFuncA type="linear" slope="14" intercept="-5.5" />
+      </feComponentTransfer>
+      <feFlood flood-color="#430033" flood-opacity="1" result="hazOuterColor" />
+      <feComposite in="hazOuterColor" in2="hazOuterMask" operator="in" result="hazOuterStroke" />
+
+
+      <feGaussianBlur in="hazOuterMask" stdDeviation="4" result="hazShadowBlur" />
+      <feOffset in="hazShadowBlur" dx="0" dy="3" result="hazShadowOffset" />
+      <feFlood flood-color="#180012" flood-opacity="0.55" result="hazShadowColor" />
+      <feComposite in="hazShadowColor" in2="hazShadowOffset" operator="in" result="hazShadow" />
+
+      <feMerge>
+        <feMergeNode in="hazShadow" />
+        <feMergeNode in="hazOuterStroke" />
+        <feMergeNode in="hazWithRim" />
+      </feMerge>
+    </filter>
+
+
+    <filter id="fx-gloss-soft" filterUnits="userSpaceOnUse" x="260" y="210" width="220" height="280">
+      <feGaussianBlur stdDeviation="1.8" />
+    </filter>
+  </defs>
+
+
+
+
+
+  <g id="layer-open" filter="url(#fx-open-outline)" fill="url(#grad-open)">
+
+    <path fill-rule="evenodd" d="
+      M 313.5 39
+      A 75.5 75.5 0 1 0 313.5 190
+      A 75.5 75.5 0 1 0 313.5 39 Z
+      M 313 72
+      A 37 41.5 0 1 1 313 155
+      A 37 41.5 0 1 1 313 72 Z" />
+
+
+    <path fill-rule="evenodd" d="
+      M 402.5 41
+      L 467 41
+      C 498.5 41 518.5 61 518.5 91.5
+      C 518.5 122 498.5 142 467 142
+      L 439.5 142
+      L 439.5 185.5
+      L 402.5 185.5 Z
+      M 439.5 72.5
+      L 459 72.5
+      C 472 72.5 479.5 80 479.5 91.5
+      C 479.5 103 472 111 459 111
+      L 439.5 111 Z" />
+
+
+    <path d="
+      M 533.5 41
+      L 630 41
+      L 630 73
+      L 571 73
+      L 571 98
+      L 620 98
+      L 620 127
+      L 571 127
+      L 571 153.5
+      L 630 153.5
+      L 630 185.5
+      L 533.5 185.5 Z" />
+
+
+    <path d="
+      M 654.5 41
+      L 688 41
+      L 746.5 121
+      L 746.5 41
+      L 781.5 41
+      L 781.5 185.5
+      L 747.5 185.5
+      L 691.5 108
+      L 691.5 185.5
+      L 654.5 185.5 Z" />
+  </g>
+
+
+  <g id="layer-worms-letters" filter="url(#fx-worms-outline)" fill="url(#grad-worms)">
+
+    <path d="
+      M 70 211
+      L 156 196
+      L 161 230
+      L 143 233
+      L 170 326
+      L 184 250
+      L 217 245
+      L 239 316
+      L 255 227
+      L 241 224
+      L 247 198
+      L 313 212
+      L 306 242
+      L 294 240
+      L 276 388
+      L 222 396
+      L 200 324
+      L 182 398
+      L 130 405
+      L 92 245
+      L 76 248 Z" />
+
+
+    <path fill-rule="evenodd" d="
+      M 453 231
+      L 525 224
+      C 574 221 605 247 605 286
+      C 605 312 590 330 568 338
+      L 611 369
+      L 556 402
+      L 520 344
+      L 504 345
+      L 506 369
+      L 519 369
+      L 519 396
+      L 455 397
+      L 455 370
+      L 462 370
+      L 459 258
+      L 451 258 Z
+      M 504 263
+      L 505 310
+      L 529 309
+      C 544 308 552 299 552 285
+      C 552 271 543 262 527 262 Z" />
+
+
+    <path d="
+      M 610 227
+      L 666 223
+      L 698 294
+      L 729 220
+      L 787 218
+      L 788 252
+      L 775 253
+      L 778 361
+      L 790 361
+      L 790 393
+      L 726 395
+      L 726 361
+      L 737 361
+      L 736 293
+      L 708 355
+      L 690 355
+      L 661 295
+      L 662 363
+      L 674 363
+      L 674 396
+      L 612 396
+      L 612 364
+      L 624 364
+      L 622 260
+      L 610 260 Z" />
+
+
+    <path d="
+      M 915 198
+      L 953 213
+      L 926 269
+      L 897 256
+      C 886 244 872 238 860 242
+      C 851 246 849 255 855 264
+      C 862 273 878 281 899 291
+      C 932 306 951 325 948 354
+      C 945 388 912 408 867 406
+      C 841 405 816 396 795 383
+      L 815 326
+      L 848 344
+      C 861 355 876 360 888 355
+      C 898 351 901 341 894 332
+      C 887 323 871 315 849 304
+      C 815 288 798 269 802 241
+      C 806 208 836 191 878 193
+      C 893 194 906 199 915 206 Z" />
+  </g>
+
+
+  <g id="layer-hazard-front" filter="url(#fx-hazard-outline)">
+
+    <path id="hazard-orb" fill="url(#grad-hazard-orb)" d="
+      M 374 224
+      C 425 224 465 264 465 315
+      C 465 344 453 369 435 386
+      C 432 396 432 409 431 418
+      C 430 426 425 430 420 430
+      C 414 430 410 425 409 417
+      C 408 408 408 399 404 395
+      C 399 392 393 394 389 401
+      C 385 411 384 430 385 449
+      C 386 468 379 480 368 480
+      C 356 480 349 468 350 449
+      C 351 430 350 411 345 400
+      C 341 393 334 392 329 396
+      C 325 400 325 409 324 418
+      C 323 426 318 430 313 430
+      C 307 430 302 425 301 417
+      C 300 407 300 395 297 385
+      C 288 366 283 342 283 315
+      C 283 264 323 224 374 224 Z" />
+
+
+    <g id="hazard-trefoil" fill="url(#grad-hazard-blades)">
+
+      <path d="
+        M 373 233
+        C 391 233 408 238 418 247
+        C 420 253 415 262 408 269
+        C 402 276 398 287 392 293
+        C 385 297 379 294 374 294
+        C 368 294 362 297 355 293
+        C 349 287 345 276 338 269
+        C 332 262 327 254 329 248
+        C 339 238 355 233 373 233 Z" />
+
+
+      <path d="
+        M 402 311
+        C 409 307 419 312 428 310
+        C 437 308 448 304 454 311
+        C 459 324 456 344 447 360
+        C 439 374 426 383 414 385
+        C 407 383 406 373 403 364
+        C 399 354 391 348 390 339
+        C 389 329 396 316 402 311 Z" />
+
+
+      <path d="
+        M 346 312
+        C 352 317 359 329 358 339
+        C 357 348 349 354 345 364
+        C 342 373 341 383 334 385
+        C 321 384 308 374 300 360
+        C 291 344 288 324 294 311
+        C 300 305 311 309 320 311
+        C 329 313 339 308 346 312 Z" />
+
+
+      <circle cx="374" cy="317" r="15.5" />
+    </g>
+
+
+    <g id="hazard-highlights" filter="url(#fx-gloss-soft)">
+
+      <path fill="url(#grad-gloss-orb)" d="
+        M 326 244
+        C 311 253 300 269 298 286
+        C 297 292 303 295 309 291
+        C 317 284 323 272 329 258
+        C 332 250 331 242 326 244 Z" />
+
+
+      <path fill="#fff8c9" fill-opacity="0.55" d="
+        M 396 230
+        C 409 232 421 237 430 244
+        C 432 246 429 248 426 247
+        C 416 241 406 237 395 235
+        C 392 234 393 230 396 230 Z" />
+
+
+      <ellipse cx="311" cy="413" rx="3.5" ry="7.5" fill="url(#grad-gloss-drip)" />
+
+      <path fill="url(#grad-gloss-drip)" d="
+        M 361 441
+        C 365 441 366 452 365 462
+        C 364 468 358 468 357 461
+        C 356 452 357 441 361 441 Z" />
+
+      <ellipse cx="420" cy="417" rx="3" ry="6" fill="url(#grad-gloss-drip)" />
+    </g>
+  </g>
+</svg>

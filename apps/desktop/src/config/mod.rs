@@ -278,7 +278,7 @@ impl Default for Display {
             pack: None,
             fps: None,
             interpolation: true,
-            free_camera: true,
+            free_camera: ow_viewer::DEFAULT_FREE_CAMERA,
             background: None,
             window_width: 1280,
             window_height: 820,

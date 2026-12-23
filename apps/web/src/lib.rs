@@ -58,7 +58,8 @@ impl UploadState {
 }
 
 const LIMITS: ow_setup::ReplayLimits = ow_setup::ReplayLimits::WEB;
-const MAX_PIXELS: usize = 1920 * 1080;
+// The web stage follows the window up to UHD. Replay input limits are independent.
+const MAX_PIXELS: usize = 3840 * 2160;
 
 #[wasm_bindgen]
 pub struct Viewer {
@@ -293,6 +294,26 @@ impl Viewer {
         }
     }
 
+    pub fn set_hud_percent(&mut self, percent: u16) {
+        self.playback.set_hud_percent(percent.clamp(25, 250));
+    }
+
+    pub fn detail(&self) -> u8 {
+        self.playback.detail()
+    }
+
+    pub fn set_detail(&mut self, level: u8) {
+        self.playback.set_detail(level);
+    }
+
+    pub fn toggle_chat(&mut self) {
+        self.playback.toggle_chat();
+    }
+
+    pub fn hud_visible(&self) -> bool {
+        self.playback.viewport().hud
+    }
+
     pub fn resize_viewport(&mut self, width: usize, height: usize) {
         if width != 0
             && height != 0
@@ -300,7 +321,7 @@ impl Viewer {
             && height <= 4096
             && width * height <= MAX_PIXELS
         {
-            self.playback.resize_viewport(width, height);
+            self.playback.adapt_view(width, height);
         }
     }
 
@@ -524,8 +545,32 @@ impl Viewer {
     pub fn release_keys(&mut self) {
         self.playback.release_game_keys();
     }
-    pub fn point(&mut self, x: i32, y: i32, click: bool) {
-        self.playback.game_pointer(x, y, click);
+    pub fn point(&mut self, x: i32, y: i32, click: bool) -> bool {
+        self.playback.game_pointer(x, y, click)
+    }
+
+    pub fn camera_can_pan(&self, x: i32, y: i32) -> bool {
+        !self.playback.weapon_panel_contains(x, y)
+            && y >= self
+                .playback
+                .visible_chat_height(self.playback.viewport().height as i32)
+    }
+
+    pub fn camera_motion(&mut self, free: bool, dragging: bool, dx: i32, dy: i32, factor: i32) {
+        let input = ow_viewer::CameraInput {
+            dragging,
+            ..Default::default()
+        };
+        if dragging {
+            self.playback.camera_drag(free, input, dx, dy, factor);
+        } else {
+            self.playback.camera_input(input, dx, dy);
+        }
+    }
+
+    pub fn ease_camera(&mut self, delta_ms: f64) -> bool {
+        self.playback
+            .ease_camera(Duration::from_micros((delta_ms * 1000.) as u64))
     }
     pub fn previous_turn(&mut self) {
         self.problem.clear();

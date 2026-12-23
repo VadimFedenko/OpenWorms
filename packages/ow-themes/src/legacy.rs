@@ -7,7 +7,7 @@ mod indexed_recipe;
 mod sprites;
 mod terrain;
 
-use crate::{GraphicsPack, PackSource, UIPack, Viewport, raster::SpriteCanvas};
+use crate::{GraphicsPack, PackSource, UiPack, Viewport, raster::SpriteCanvas};
 pub use artwork::ArtworkBindings;
 use hud::IndexedHud;
 pub use indexed_recipe::IndexedRecipe;

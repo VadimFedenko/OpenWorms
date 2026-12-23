@@ -644,7 +644,6 @@ dependencies = [
  "ow-viewer",
  "png",
  "pollster",
- "raw-window-handle",
  "serde",
  "toml",
  "wgpu",

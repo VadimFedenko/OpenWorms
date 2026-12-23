@@ -112,7 +112,7 @@ impl<
                 scene.show_inventory(world);
                 scene.inventory_pointer = self.inventory_pointer.map(|p| self.hud_point(p));
             }
-            let mut view = self.camera.view;
+            let mut view = self.viewport();
             if interpolation_phase_q16 < 65536
                 && !self.ended
                 && self.can_interpolate()

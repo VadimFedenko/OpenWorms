@@ -2,7 +2,7 @@ const {text:t, detail} = globalThis.openWormsLocale;
 
 // Read only the blocks needed for visible rows. Header offsets stay file-relative.
 const MAX_HEADER = 512 * 1024;
-async function metadata(file, decode) {
+export async function metadata(file, decode) {
   async function block(at, size) {
     if (size <= 0 || !Number.isSafeInteger(at+size) || at+size > file.size)
       throw Error(t('web.library_block',{offset:at}));
@@ -11,7 +11,7 @@ async function metadata(file, decode) {
   const prefix = new DataView((await block(0,8)).buffer);
   const version = prefix.getUint16(2,true);
   const map = prefix.getUint32(4,true);
-  if (prefix.getUint16(0,true)!==0x5741 || version<2 || version>20 || !map)
+  if (prefix.getUint16(0,false)!==0x5741 || version<2 || version>20 || !map)
     throw Error(t('web.library_prefix'));
   const at = 8+map;
   const length = new DataView((await block(at,4)).buffer).getUint32(0,true);
@@ -20,7 +20,7 @@ async function metadata(file, decode) {
   return decode(await block(at+4,length), version, at+4);
 }
 
-async function saved(value,key='replays') {
+async function saved(value) {
   const db = await new Promise((ok,fail)=>{
     const req=indexedDB.open('openworms',1);
     req.onupgradeneeded=()=>req.result.createObjectStore('folders');
@@ -29,7 +29,7 @@ async function saved(value,key='replays') {
   });
   return new Promise((ok,fail)=>{
     const store=db.transaction('folders',value?'readwrite':'readonly').objectStore('folders');
-    const req=value?store.put(value,key):store.get(key);
+    const req=value?store.put(value,'game'):store.get('game');
     req.onsuccess=()=>ok(req.result);
     req.onerror=()=>fail(req.error);
     db.close();
@@ -75,60 +75,15 @@ export function gameReader(root) {
   };
 }
 
-export function library(load,decode,report,onFolderChange) {
+export function library(onFolderChange) {
   const el=id=>document.getElementById(id);
-  const list=el('library'), rows=el('rows');
-  let readGame=async()=>null, loaded=false, items=[], first=-1, pending=[], busy=0;
-  const height=44;
-  function pump() {
-    while (busy<4 && pending.length) {
-      const {item,row}=pending.shift();
-      if (!row.isConnected) continue;
-      busy++;
-      (async()=>{
-        const file=await item.file();
-        if (!row.isConnected) return;
-        row.children[1].textContent=new Date(file.lastModified).toLocaleDateString(document.documentElement.lang === 'und' ? undefined : document.documentElement.lang);
-        item.info ??= await metadata(file,decode);
-        row.children[2].textContent=item.info;
-      })().catch(e=>row.children[2].textContent=detail(e)).finally(()=>{busy--;pump();});
-    }
-  }
-  function display() {
-    const start=Math.floor(list.scrollTop/height);
-    if (start===first) return;
-    first=start;
-    rows.replaceChildren();
-    pending=[];
-    const visible=Math.ceil(list.clientHeight/height)+1;
-    items.slice(start,start+visible).forEach((item,i)=>{
-      const row=document.createElement('button');
-      row.style.top=(i+start)*height+'px';
-      for(const text of [item.path,'','']){
-        const span=document.createElement('span');
-        span.textContent=text;
-        row.append(span);
-      }
-      row.onclick=()=>load(item.file());
-      rows.append(row);
-      pending.push({item,row});
-    });
-    pump();
-  }
-  function showReplays(replays) {
-    items=replays.sort((a,b)=>a.path.localeCompare(b.path));
-    loaded=true; updateCount();
-    list.hidden=!items.length;
-    rows.style.height=height*items.length+'px';
-    list.scrollTop=0;first=-1;display();
-    return true;
-  }
+  let readGame, audioOnly=false;
   const setup=el('gameSetup'), status=el('gameStatus'), choose=el('gameChoose');
   const reopen=el('gameReopen'), skip=el('gameSkip');
   const nativePicker=typeof window.showDirectoryPicker==='function';
   choose.hidden=!nativePicker;
   let previous;
-  if(window.showDirectoryPicker) saved(undefined,'game').then(handle=>{
+  const restored=nativePicker && saved().then(handle=>{
     previous=handle;
     reopen.hidden=!handle;
   }).catch(()=>{});
@@ -140,14 +95,15 @@ export function library(load,decode,report,onFolderChange) {
       if(restore && await handle.requestPermission({mode:'read'})!=='granted')
         throw Error(t('web.folder_permission'));
       const read=gameReader(handle);
-      if(!await onFolderChange(read))return;
+      if(!audioOnly && !await onFolderChange(read))return;
       readGame=read;
       if(handle.getDirectoryHandle){
         previous=handle;
         reopen.hidden=false;
-        saved(handle,'game').catch(()=>{});
+        saved(handle).catch(()=>{});
       }
-      setup.close();
+      if(setup.open)setup.close();
+      return true;
     }catch(error){status.textContent=detail(error);}
     finally{
       choose.disabled=reopen.disabled=skip.disabled=false;
@@ -174,48 +130,40 @@ export function library(load,decode,report,onFolderChange) {
   reopen.onclick=()=>connectGame(previous,true);
   skip.onclick=()=>setup.close();
   setup.oncancel=event=>{if(skip.disabled)event.preventDefault();};
-  list.onscroll=display;
-  // Listing recordings is a separate, explicit action. Never descend into subfolders.
-  async function listReplays(handle){
-    const replays=[];
-    for await(const entry of handle.values()){
-      if(entry.kind==='file' && /\.wagame$/i.test(entry.name))
-        replays.push({path:entry.name,file:()=>entry.getFile()});
-    }
-    showReplays(replays);
-  }
-  el('folder').hidden=!nativePicker;
-  el('folder').onclick=async()=>{
-    try{
-      const handle=await showDirectoryPicker({mode:'read'});
-      await listReplays(handle);
-      saved(handle).catch(()=>{});
-      el('reopen').hidden=false;
-    }catch(e){if(e.name!=='AbortError')report(e);}
-  };
-  el('reopen').onclick=async()=>{
-    try{
-      const handle=await saved();
-      if(!handle || await handle.requestPermission({mode:'read'})!=='granted') throw Error(t('web.folder_permission'));
-      await listReplays(handle);
-    }catch(e){report(e);}
-  };
-  if(nativePicker)saved().then(h=>el('reopen').hidden=!h).catch(()=>{});
-  function updateCount(){
-    if (loaded) el('folderCount').textContent = t('web.folder_count',{replays:items.length});
-  }
   return {
+    async audioReader(valid){
+      if(readGame)return readGame;
+      await restored;
+      try{
+        if(await previous?.queryPermission({mode:'read'})==='granted')
+          return readGame=gameReader(previous);
+      }catch{}
+      if(!valid() || setup.open)return null;
+      audioOnly=true;
+      el('gameTitle').textContent=t('web.sound_enable');
+      status.textContent='';
+      skip.textContent=t('web.game_cancel');
+      setup.showModal();
+      await new Promise(resolve=>setup.addEventListener('close',resolve,{once:true}));
+      audioOnly=false;
+      return readGame;
+    },
+    async restoreGame(){
+      if(readGame)return onFolderChange(readGame);
+      await restored;
+      if(!previous)return false;
+      try{
+        if(await previous.queryPermission({mode:'read'})==='granted')
+          return await connectGame(previous);
+      }catch{}
+      return false;
+    },
     promptGame(minimal){
+      el('gameTitle').textContent=t('web.game_title');
       status.textContent='';
       skip.textContent=t(minimal?'web.game_skip':'web.game_cancel');
       setup.showModal();
     },
-    resource: path=>readGame(path),
-    relabel() {
-      updateCount();
-      for (const item of items) item.info = undefined;
-      first=-1;
-      display();
-    },
+    resource: async path=>readGame?.(path) ?? null,
   };
 }

@@ -196,12 +196,6 @@ pub enum WormControl {
     SteerFlyingWeaponRight,
 }
 
-impl WormControl {
-    /// Compatibility spelling for the Shift input.
-    #[allow(non_upper_case_globals)]
-    pub const KeepCrosshairAngle: Self = Self::ShiftKey;
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WeaponParameterChange {
     /// Native fuse selector: 0..4 correspond to 1..5 seconds; -1 is a historical special value.

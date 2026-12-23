@@ -190,11 +190,6 @@ impl<'a> ReplayFeed<'a> {
         self.state.next_record_index()
     }
 
-    #[deprecated(note = "use next_record_index")]
-    pub fn read_until_endpoint(&self) -> usize {
-        self.next_record_index()
-    }
-
     /// No more timed input. Service messages and pending commands may still remain.
     pub fn timed_input_exhausted(&self) -> bool {
         self.state.timed_input_exhausted(self.recorded)

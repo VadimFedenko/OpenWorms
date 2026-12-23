@@ -12,7 +12,7 @@ mod seek;
 pub mod timeline;
 mod transport;
 use camera::Camera;
-pub use camera::CameraInput;
+pub use camera::{CAMERA_MODES, CameraInput, DEFAULT_FREE_CAMERA, camera_name};
 use ow_playback::{
     CheckStats, ChecksumVerifier, PlaybackEnd, PlaybackError, ReplayAdvanceResult, ReplayPlayer,
 };
@@ -64,6 +64,7 @@ pub struct Presentation<G, W, R> {
     ui_ms: u64,
     graphics: Option<G>,
     language: Option<Arc<Language>>,
+    hud_percent: u16,
     hud_bindings: Option<ow_scene::HudBindings>,
     #[cfg(feature = "sound")]
     audio: Option<ow_audio::MatchAudio>,
@@ -164,6 +165,7 @@ impl<
             ui_ms: 0,
             graphics,
             language: None,
+            hud_percent: 0,
             hud_bindings: None,
             #[cfg(feature = "sound")]
             audio: None,
@@ -323,8 +325,15 @@ impl<
         }
     }
 
+    pub fn set_hud_percent(&mut self, percent: u16) {
+        self.hud_percent = percent;
+    }
+
     pub fn viewport(&self) -> Viewport {
-        self.camera.view
+        Viewport {
+            hud_percent: self.hud_percent,
+            ..self.camera.view
+        }
     }
     pub fn center_worm(&mut self) {
         self.camera
@@ -347,6 +356,27 @@ impl<
 
     pub fn ease_camera(&mut self, elapsed: std::time::Duration) -> bool {
         self.camera.slew(elapsed, self.clock().playback_paused())
+    }
+
+    /// Both hosts supply deltas in viewport pixels. Classic moves the camera,
+    /// while Free grabs the landscape and deliberately ignores acceleration.
+    pub fn camera_drag(
+        &mut self,
+        free: bool,
+        input: CameraInput,
+        dx: i32,
+        dy: i32,
+        multiplier: i32,
+    ) {
+        if free {
+            self.camera_grab_pan(input, dx, dy);
+        } else {
+            self.camera_input(
+                input,
+                dx.saturating_mul(multiplier),
+                dy.saturating_mul(multiplier),
+            );
+        }
     }
 
     /// Grab the landscape and move it exactly with the pointer in screen pixels.
@@ -396,7 +426,7 @@ impl<
     }
 
     pub fn hud_size(&self) -> (usize, usize) {
-        let mut view = self.camera.view;
+        let mut view = self.viewport();
         if let Some(scale) = window_scale(view) {
             view.width /= scale;
             view.height /= scale;
@@ -789,6 +819,9 @@ impl<
 }
 
 fn window_scale(view: Viewport) -> Option<usize> {
+    if view.hud_percent != 0 {
+        return None;
+    }
     let scale = (view.width / 1280).min(view.height / 720).clamp(1, 3);
     (scale > 1
         && view.zoom_256 == 256 * scale as i32

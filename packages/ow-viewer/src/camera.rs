@@ -5,6 +5,18 @@ use ow_sim::{
 };
 use ow_themes::Viewport;
 
+/// Toolbar order and translation keys shared by desktop and web.
+pub const CAMERA_MODES: [bool; 2] = [false, true];
+pub const DEFAULT_FREE_CAMERA: bool = true;
+
+pub fn camera_name(free: bool) -> &'static str {
+    if free {
+        "toolbar.camera_free"
+    } else {
+        "toolbar.camera_classic"
+    }
+}
+
 /// Current pointer routing. This belongs to the player, never to the replay.
 #[derive(Clone, Copy, Default)]
 pub struct CameraInput {
@@ -82,6 +94,7 @@ impl Camera {
                 zoom_256: 256,
                 center,
                 hud: true,
+                hud_percent: 0,
             },
             manual: false,
             home: false,
@@ -542,7 +555,9 @@ mod tests {
     use super::*;
     fn test_camera() -> Camera {
         let replay = ow_setup::ReplayLimits::NATIVE
-            .parse(include_bytes!("../../../apps/web/site/demo.WAgame"))
+            .parse(include_bytes!(
+                "../../../tests/fixtures/quartz-slate.WAgame"
+            ))
             .unwrap();
         let (game, _) = ow_setup::prepare_replay(replay, Default::default(), |_| Ok(None)).unwrap();
         let mut camera = Camera::new(&game.world);

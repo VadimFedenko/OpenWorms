@@ -35,7 +35,7 @@ struct Cursor {
 enum Life {
     Alive,
     // Damage can deplete health well before a worm sinks or explodes.
-    Fatal((i32, i32)),
+    Fatal(i32),
     Gone,
 }
 
@@ -52,10 +52,8 @@ fn name(bytes: &[u8]) -> String {
         .to_owned()
 }
 
-fn loss(state: WormState, victim: (i32, i32), actor: (i32, i32)) -> Loss {
-    if matches!(state, WormState::Drowning | WormState::DeathState131) {
-        Loss::Kill
-    } else if victim == actor {
+fn loss(victim_team: i32, acting_team: i32, team_count: usize) -> Loss {
+    if team_count == 1 || victim_team == acting_team {
         Loss::SelfKill
     } else {
         Loss::Kill
@@ -193,7 +191,7 @@ impl Timeline {
         }
         let mut lives = self.cursor.worms.iter_mut();
         for (i, team) in s.teams.roster.iter().enumerate() {
-            for (j, worm) in team.worms.iter().enumerate() {
+            for worm in &team.worms {
                 let Some(life) = lives.next() else {
                     return;
                 };
@@ -205,21 +203,19 @@ impl Timeline {
                     state,
                     WormState::Dead | WormState::Drowning | WormState::DeathState131
                 ) {
-                    let victim = (i as i32 + 1, j as i32 + 1);
-                    let responsible = if let Life::Fatal(who) = *life {
-                        who
-                    } else {
-                        actor
+                    let responsible = match *life {
+                        Life::Fatal(team) => team,
+                        _ => actor.0,
                     };
                     *life = Life::Gone;
                     self.markers.push(Marker {
                         at,
-                        kind: loss(state, victim, responsible),
+                        kind: loss(i as i32 + 1, responsible, s.teams.roster.len()),
                     });
                 } else if worm.health > 0 {
                     *life = Life::Alive;
                 } else if matches!(life, Life::Alive) {
-                    *life = Life::Fatal(actor);
+                    *life = Life::Fatal(actor.0);
                 }
             }
         }
@@ -356,9 +352,28 @@ mod tests {
         );
     }
     #[test]
-    fn drowning_counts_as_kill_and_teammates_are_not_self_kills() {
-        assert_eq!(loss(WormState::Drowning, (1, 1), (1, 1)), Loss::Kill);
-        assert_eq!(loss(WormState::Dead, (1, 1), (1, 1)), Loss::SelfKill);
-        assert_eq!(loss(WormState::Dead, (1, 2), (1, 1)), Loss::Kill);
+    fn single_team_demo_has_only_a_self_kill() {
+        let replay = ow_setup::ReplayLimits::NATIVE
+            .parse(include_bytes!("../../../apps/web/site/demo.WAgame"))
+            .unwrap();
+        let (game, _) = ow_setup::prepare_replay(replay, Default::default(), |_| Ok(None)).unwrap();
+        let mut viewer =
+            OwnedViewer::open_unrendered(game, ow_playback::PlaybackEnd::StopAtStreamEnd);
+        let mut scan = viewer.timeline_scan().unwrap();
+        assert!(viewer.scan_slice(&mut scan, 1000).unwrap().is_some());
+        assert_eq!(
+            viewer.timeline().totals(0),
+            Totals {
+                kills: 0,
+                self_kills: 1
+            }
+        );
+    }
+
+    #[test]
+    fn only_other_teams_count_as_kills() {
+        assert_eq!(loss(1, 1, 2), Loss::SelfKill);
+        assert_eq!(loss(2, 1, 2), Loss::Kill);
+        assert_eq!(loss(1, 0, 1), Loss::SelfKill);
     }
 }

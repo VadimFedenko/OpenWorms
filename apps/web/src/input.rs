@@ -59,6 +59,7 @@ fn accepted(action: Command) -> bool {
                 | ChatUnlock
                 | WeaponPanel
                 | PinWeaponPanel
+                | FreeCamera
                 | CenterWorm
                 | WormInfo
                 | WormInfoOpacity
@@ -79,6 +80,58 @@ fn accepted(action: Command) -> bool {
                 | Exit
                 | ReplayShot
         )
+}
+
+#[wasm_bindgen]
+pub fn camera_modes() -> Vec<String> {
+    ow_viewer::CAMERA_MODES
+        .into_iter()
+        .flat_map(|free| {
+            [
+                free.to_string(),
+                language().text(ow_viewer::camera_name(free)).to_owned(),
+                (free == ow_viewer::DEFAULT_FREE_CAMERA).to_string(),
+            ]
+        })
+        .collect()
+}
+
+#[wasm_bindgen]
+pub fn camera_acceleration(shift: bool, ctrl: bool, alt: bool, buttons: u16) -> i32 {
+    let keys = [
+        ("ShiftLeft", shift),
+        ("ControlLeft", ctrl),
+        ("AltLeft", alt),
+        ("PointerLeft", buttons & 1 != 0),
+        ("PointerRight", buttons & 2 != 0),
+        ("PointerMiddle", buttons & 4 != 0),
+    ];
+    BINDINGS.with(|slot| {
+        slot.borrow().as_ref().map_or(1, |bindings| {
+            bindings.cursor_multiplier(|key| {
+                keys.iter().any(|&(code, down)| {
+                    down && Chord::from_browser_code(code, false, false, false, false)
+                        .is_some_and(|c| c.key() == key)
+                })
+            })
+        })
+    })
+}
+
+#[wasm_bindgen]
+pub fn camera_pan_binding(free: bool, code: &str, shift: bool, ctrl: bool, alt: bool) -> bool {
+    let Some(chord) = Chord::from_browser_code(code, shift, ctrl, alt, false) else {
+        return false;
+    };
+    BINDINGS.with(|slot| {
+        slot.borrow().as_ref().is_some_and(|bindings| {
+            if free {
+                bindings.free_pan(chord)
+            } else {
+                bindings.pan(chord)
+            }
+        })
+    })
 }
 
 #[wasm_bindgen]
@@ -131,7 +184,12 @@ pub fn input_hints(local: bool) -> Vec<String> {
                 .help(local)
                 .filter_map(|(id, raw)| {
                     let action = Command::parse(id)?;
-                    accepted(action).then(|| {
+                    (accepted(action)
+                        || matches!(
+                            action,
+                            Command::Pan | Command::FreePan | Command::CursorFast
+                        ))
+                    .then(|| {
                         [
                             id.to_owned(),
                             ow_bindings::display_binding(raw, &language),

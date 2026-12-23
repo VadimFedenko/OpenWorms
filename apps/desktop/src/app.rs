@@ -861,17 +861,13 @@ impl Session {
                             self.playback.drag_chat(y - offset, top);
                         } else if let Some(CameraDrag::Pan(a, b, key)) = self.drag {
                             let input = self.camera_keys.input(true);
-                            if self.free_camera {
-                                self.playback.camera_grab_pan(input, x - a, y - b);
-                            } else {
-                                let multiplier =
-                                    crate::bindings::cursor_multiplier(&self.bindings, buttons);
-                                self.playback.camera_input(
-                                    input,
-                                    (x - a) * multiplier,
-                                    (y - b) * multiplier,
-                                );
-                            }
+                            self.playback.camera_drag(
+                                self.free_camera,
+                                input,
+                                x - a,
+                                y - b,
+                                crate::bindings::cursor_multiplier(&self.bindings, buttons),
+                            );
                             self.drag = Some(CameraDrag::Pan(x, y, key));
                         } else if !self.free_camera
                             && !self.help

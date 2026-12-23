@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: 0BSD
 use crate::Viewport;
 
-pub(super) const TRANSPARENT: u32 = u32::MAX;
-
 pub(super) fn logical_size(view: Viewport) -> (usize, usize) {
+    if view.hud_percent != 0 {
+        return view.scaled_hud();
+    }
     let (width, height) = (view.width, view.height);
     if width < 640 || height < 480 {
         return (
@@ -64,30 +65,4 @@ impl HudProjection {
 pub(super) fn clamp_center(center: i32, width: i32, available: i32) -> i32 {
     let left = width / 2 + 4;
     center.clamp(left, (available - width - 7 + left).max(left))
-}
-
-pub(super) fn composite(
-    source: &[u32],
-    (logical_width, logical_height): (usize, usize),
-    dest: &mut [u32],
-    view: Viewport,
-    x_samples: &mut Vec<usize>,
-) {
-    let sample = |i, src, dest| (i as u64 * src as u64 / dest as u64) as usize;
-    x_samples.clear();
-    x_samples.extend((0..view.width).map(|x| sample(x, logical_width, view.width)));
-    for (y, row) in dest.chunks_exact_mut(view.width).enumerate() {
-        let start = sample(y, logical_height, view.height) * logical_width;
-        let source = &source[start..start + logical_width];
-        for (pixel, &x) in row.iter_mut().zip(x_samples.iter()) {
-            let src = source[x];
-            if src != TRANSPARENT {
-                *pixel = if src >> 24 == 0 {
-                    src
-                } else {
-                    crate::raster::mix(*pixel, src, src >> 24)
-                };
-            }
-        }
-    }
 }

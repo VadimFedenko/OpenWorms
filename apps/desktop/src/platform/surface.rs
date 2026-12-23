@@ -3,9 +3,7 @@
 use super::*;
 use ow_render::Renderer;
 use ow_themes::{Canvas, Viewport};
-use raw_window_handle::{
-    RawDisplayHandle, RawWindowHandle, Win32WindowHandle, WindowsDisplayHandle,
-};
+use wgpu::rwh::{RawDisplayHandle, RawWindowHandle, Win32WindowHandle, WindowsDisplayHandle};
 
 pub(super) struct Display {
     surface: wgpu::Surface<'static>,

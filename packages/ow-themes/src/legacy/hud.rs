@@ -2,9 +2,10 @@
 mod font;
 mod layout;
 use crate::chat::fit_text;
-use crate::{PackSource, UIPack, Viewport, raster::SpriteCanvas};
+use crate::hud_scale::{TRANSPARENT, composite};
+use crate::{PackSource, UiPack, Viewport, raster::SpriteCanvas};
 use font::Face;
-use layout::{HudProjection, TRANSPARENT, composite, logical_size};
+use layout::{HudProjection, logical_size};
 use ow_formats::{
     dir::WaDirArchive,
     img::{Image, PixelRowAlignment, read_image_limited},
@@ -1044,7 +1045,7 @@ impl Inventory {
     }
 }
 
-impl UIPack for IndexedHud {
+impl UiPack for IndexedHud {
     fn weapon_at(&self, x: i32, y: i32) -> Option<i32> {
         let grid = &self.scratch.inventory;
         let (width, _, _) = grid.key?;

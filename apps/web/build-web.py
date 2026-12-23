@@ -60,6 +60,23 @@ def ship_graphics(output):
     (pack_dir / "catalog.json").write_text(json.dumps(catalog), encoding="utf-8")
 
 
+def version_player(output):
+    # Keep the loader, controls and styles from the same build across cached reloads.
+    assets = [output / "index.html", output / "viewer.css", *sorted(output.glob("*.js"))]
+    sources = {path: path.read_text(encoding="utf-8") for path in assets}
+    digest = hashlib.sha256((output / "openworms_web_bg.wasm").read_bytes())
+    for source in sources.values():
+        digest.update(source.encode())
+    version = digest.hexdigest()[:12]
+    names = [re.escape("./" + asset.name) for asset in assets if asset.suffix != ".html"]
+    names.append(re.escape("openworms_web_bg.wasm"))
+    local_url = re.compile(r"""(["'])(""" + "|".join(names) + r""")\1""")
+    for path, source in sources.items():
+        updated = local_url.sub(rf"\1\2?v={version}\1", source)
+        if updated != source:
+            path.write_text(updated, encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", nargs="?", type=Path, default=ROOT / "dist/viewer",
@@ -95,6 +112,7 @@ def main():
         raise RuntimeError("Expected one stock indices integrity placeholder in viewer.js")
     digest = hashlib.sha256((output / "classes.deflate").read_bytes()).digest()
     script.write_text(source.replace(marker, base64.b64encode(digest).decode("ascii")), encoding="utf-8")
+    version_player(output)
     print(f"Static viewer: {output}")
 
 

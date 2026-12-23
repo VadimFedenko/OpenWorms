@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: 0BSD
+import {cameraControls} from './camera.js';
 import {input_action, input_hints, set_viewer_bindings} from './openworms_web.js';
 
 const {text:t, detail, onLanguage, preferenceStatus} = globalThis.openWormsLocale;
@@ -8,7 +9,8 @@ const seekPref = 'openworms.seekStep';
 const MAX_BYTES = 64 * 1024;
 const defaultStep = 250;
 
-export function controls({current, command, refresh, settings, graphics, canvas, dirty}) {
+export function controls({current, command, refresh, settings, graphics, canvas, dirty, draggingChat}) {
+  const camera = cameraControls(current, canvas, dirty, draggingChat);
   const held = new Map(), active = new Map();
   let zeroHeld = false;
   let seekStep = defaultStep;
@@ -17,20 +19,6 @@ export function controls({current, command, refresh, settings, graphics, canvas,
     const saved = Number(localStorage.getItem(seekPref));
     if (Number.isInteger(saved) && saved > 0 && saved <= 10000) seekStep = saved;
   } catch {}
-  const seekStepInput = byId('seekStep');
-  seekStepInput.value = seekStep;
-  seekStepInput.onchange = () => {
-    const value = seekStepInput.valueAsNumber;
-    if (!seekStepInput.checkValidity() || !Number.isInteger(value)) {
-      seekStepInput.value = seekStep;
-      preferenceStatus(t('web.seek_invalid'));
-      return;
-    }
-    seekStep = value;
-    try { localStorage.setItem(seekPref,String(value)); }
-    catch (error) { preferenceStatus(t('notice.preference_not_saved',{error:detail(error)})); }
-  };
-
   function showHints() {
     const local = !!current()?.local();
     const hints = input_hints(local);
@@ -42,6 +30,8 @@ export function controls({current, command, refresh, settings, graphics, canvas,
         ? t(local?'web.help.pause_local':'web.help.settings')
         : t('web.help.'+id) || sharedLabel;
       if (!label) continue;
+      if ((id==='pan' || id==='cursor_fast') && camera.free()) continue;
+      if (id==='free_pan' && !camera.free()) continue;
       const row = document.createElement('li');
       const code = document.createElement('kbd');
       code.innerText = keys;
@@ -50,7 +40,14 @@ export function controls({current, command, refresh, settings, graphics, canvas,
       rows.append(row);
     }
     list.replaceChildren(rows);
+    for (const button of document.querySelectorAll('[data-command]')) {
+      button.querySelector('kbd')?.remove();
+      const action = button.dataset.command;
+      const key = list.querySelector('[data-action="' + action + '"] kbd');
+      if (key) button.append(key.cloneNode(true));
+    }
   }
+  byId('cameraMode').addEventListener('change', showHints);
   function release(token) {
     const binding = held.get(token);
     if (!binding) return false;
@@ -65,6 +62,7 @@ export function controls({current, command, refresh, settings, graphics, canvas,
     return true;
   }
   function releaseAll() {
+    camera.cancel();
     held.clear();
     active.clear();
     zeroHeld = false;
@@ -80,7 +78,8 @@ export function controls({current, command, refresh, settings, graphics, canvas,
       held.set(token,[id,index]);
     } else {
       if (id === 'open') { byId('file').click(); return; }
-      if (id === 'help') { settings(byId('settings').hidden); return; }
+      if (id === 'help') { settings(byId('settings').hidden || byId('controlsPane').hidden, 'controlsPane'); return; }
+      if (id === 'free_camera') { camera.toggle(); return; }
       if (id === 'graphics') { graphics(); return; }
       if (id === 'exit' && !current()?.local()) { settings(byId('settings').hidden); return; }
       if (id === 'take_over' || id === 'exit' || id === 'replay_shot') releaseAll();
@@ -158,6 +157,14 @@ export function controls({current, command, refresh, settings, graphics, canvas,
   document.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.isComposing || event.metaKey || event.getModifierState('AltGraph')) return;
     const target = event.target;
+    if (target.closest('#settings') && !target.closest('dialog[open]')) {
+      if (event.key === 'Escape' && !byId('settings').hidden) {
+        settings(false);
+        byId('gear').focus();
+        event.preventDefault();
+      }
+      return;
+    }
     if (target.closest('dialog[open], input, textarea, select, [contenteditable]:not([contenteditable=false])')) return;
     if (target.closest('button, a[href], summary') && ['Space','Enter'].includes(event.code)) return;
     if (chatInput(event,current())) {
