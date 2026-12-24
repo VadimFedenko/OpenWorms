@@ -11,14 +11,14 @@ dependencies = [
 
 [[package]]
 name = "ow-math"
-version = "0.5.0"
+version = "1.0.0"
 dependencies = [
  "ow-types",
 ]
 
 [[package]]
 name = "ow-sim"
-version = "0.5.0"
+version = "1.0.0"
 dependencies = [
  "ow-math",
  "ow-types",
@@ -26,4 +26,4 @@ dependencies = [
 
 [[package]]
 name = "ow-types"
-version = "0.5.0"
+version = "1.0.0"

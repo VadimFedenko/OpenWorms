@@ -620,7 +620,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "openworms-cli"
-version = "0.5.0"
+version = "1.0.0"
 dependencies = [
  "ow-formats",
  "ow-playback",
@@ -629,7 +629,7 @@ dependencies = [
 
 [[package]]
 name = "openworms-desktop"
-version = "0.5.0"
+version = "1.0.0"
 dependencies = [
  "flate2",
  "ow-audio",
@@ -654,7 +654,7 @@ dependencies = [
 
 [[package]]
 name = "openworms-web"
-version = "0.5.0"
+version = "1.0.0"
 dependencies = [
  "ow-audio",
  "ow-bindings",
@@ -678,7 +678,7 @@ dependencies = [
 
 [[package]]
 name = "ow-audio"
-version = "0.5.0"
+version = "1.0.0"
 dependencies = [
  "ow-formats",
  "ow-sim",
@@ -687,7 +687,7 @@ dependencies = [
 
 [[package]]
 name = "ow-bindings"
-version = "0.5.0"
+version = "1.0.0"
 dependencies = [
  "ow-controls",
  "ow-scene",
@@ -695,7 +695,7 @@ dependencies = [
 
 [[package]]
 name = "ow-controls"
-version = "0.5.0"
+version = "1.0.0"
 dependencies = [
  "ow-input",
  "ow-setup",
@@ -705,7 +705,7 @@ dependencies = [
 
 [[package]]
 name = "ow-formats"
-version = "0.5.0"
+version = "1.0.0"
 dependencies = [
  "base64",
  "flate2",
@@ -716,7 +716,7 @@ dependencies = [
 
 [[package]]
 name = "ow-input"
-version = "0.5.0"
+version = "1.0.0"
 dependencies = [
  "ow-sim",
  "ow-types",
@@ -724,14 +724,14 @@ dependencies = [
 
 [[package]]
 name = "ow-math"
-version = "0.5.0"
+version = "1.0.0"
 dependencies = [
  "ow-types",
 ]
 
 [[package]]
 name = "ow-playback"
-version = "0.5.0"
+version = "1.0.0"
 dependencies = [
  "ow-formats",
  "ow-input",
@@ -742,7 +742,7 @@ dependencies = [
 
 [[package]]
 name = "ow-render"
-version = "0.5.0"
+version = "1.0.0"
 dependencies = [
  "bytemuck",
  "ow-themes",
@@ -751,7 +751,7 @@ dependencies = [
 
 [[package]]
 name = "ow-scene"
-version = "0.5.0"
+version = "1.0.0"
 dependencies = [
  "ow-sim",
  "ow-types",
@@ -759,7 +759,7 @@ dependencies = [
 
 [[package]]
 name = "ow-setup"
-version = "0.5.0"
+version = "1.0.0"
 dependencies = [
  "flate2",
  "ow-formats",
@@ -769,7 +769,7 @@ dependencies = [
 
 [[package]]
 name = "ow-sim"
-version = "0.5.0"
+version = "1.0.0"
 dependencies = [
  "ow-math",
  "ow-types",
@@ -777,7 +777,7 @@ dependencies = [
 
 [[package]]
 name = "ow-themes"
-version = "0.5.0"
+version = "1.0.0"
 dependencies = [
  "ow-formats",
  "ow-scene",
@@ -788,11 +788,11 @@ dependencies = [
 
 [[package]]
 name = "ow-types"
-version = "0.5.0"
+version = "1.0.0"
 
 [[package]]
 name = "ow-viewer"
-version = "0.5.0"
+version = "1.0.0"
 dependencies = [
  "ow-audio",
  "ow-bindings",
