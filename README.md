@@ -87,7 +87,7 @@ One of my favorite little features of ReplayBrowser is the **Scheme Detector**. 
 
 ## Modularity in the spirit of 4.0
 
-![Keyboard, touch and replay commands feed the OpenWorms simulator. We can add DualSense, online players or AI. The game state drives graphics packs for apps and browsers or feeds analysis tools directly.](docs/media/architecture.svg)
+![OpenWorms package architecture. Replay and live input flow through ow-input into ow-sim. World state and events power the interactive viewer, graphics and audio packs, and headless CLI. Custom input sources and WebAssembly simulation mods are possible extensions.](docs/media/architecture.svg)
 
 I put the code under [0BSD](LICENSE). Use it, change it, do whatever you want. You don't owe me credit.
 

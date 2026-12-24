@@ -1,102 +1,186 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1655" height="950" viewBox="0 0 1655 950" role="img" aria-labelledby="title description">
-  <title id="title">OpenWorms architecture</title>
-  <desc id="description">Keyboard, touch and replay commands feed a deterministic Rust simulator. DualSense, online players and AI are possible extensions. Graphics packs and headless tools consume the same game state.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1655" height="1034" viewBox="0 0 1655 1034" role="img" aria-labelledby="title description">
+  <title id="title">OpenWorms modular architecture</title>
+  <desc id="description">Replay files go through ow-formats and ow-playback, while ow-setup prepares the round. Keyboard and touch use ow-bindings and ow-controls. Additional command sources can be connected to ow-input. The ow-sim simulator uses ow-types and ow-math. WebAssembly simulation mods are shown as a possible future extension. Its world state and events power ow-viewer, whose presentation uses ow-scene, ow-themes, ow-audio and, on desktop, ow-render. openworms-web and openworms-desktop are interactive hosts; openworms-cli runs and verifies replays headlessly via ow-playback.</desc>
   <defs>
     <linearGradient id="background" x2="0" y2="1">
-      <stop stop-color="#1d232c"/>
-      <stop offset=".55" stop-color="#1b212a"/>
-      <stop offset="1" stop-color="#1b222b"/>
+      <stop stop-color="#232a35"/>
+      <stop offset="1" stop-color="#181f28"/>
     </linearGradient>
-    <linearGradient id="engine" gradientUnits="userSpaceOnUse" x1="825" y1="340" x2="828" y2="501">
-      <stop stop-color="#ffe547"/>
-      <stop offset=".25" stop-color="#ffca30"/>
-      <stop offset=".5" stop-color="#fdac32"/>
-      <stop offset=".75" stop-color="#fd893d"/>
-      <stop offset="1" stop-color="#ff6a59"/>
+    <linearGradient id="engine" gradientUnits="userSpaceOnUse" x1="828" y1="455" x2="828" y2="615">
+      <stop stop-color="#ffe94f"/>
+      <stop offset=".45" stop-color="#ffbf3b"/>
+      <stop offset="1" stop-color="#ff7a56"/>
     </linearGradient>
-    <linearGradient id="coral">
-      <stop offset=".5" stop-color="#ff405c" stop-opacity="0"/>
-      <stop offset="1" stop-color="#ff405c" stop-opacity=".16"/>
+    <linearGradient id="graphics" x2="1" y2="1">
+      <stop stop-color="#147c8d"/>
+      <stop offset=".48" stop-color="#145060"/>
+      <stop offset="1" stop-color="#122f40"/>
     </linearGradient>
-    <linearGradient id="highlight" x2="0" y2="1">
-      <stop stop-color="#ffffb1" stop-opacity=".85"/>
-      <stop offset=".11" stop-color="#fff28a" stop-opacity=".12"/>
-      <stop offset=".7" stop-color="#ffc095" stop-opacity="0"/>
-      <stop offset="1" stop-color="#ffac94" stop-opacity=".3"/>
+    <linearGradient id="headless" x2="1" y2="1">
+      <stop stop-color="#454f71"/>
+      <stop offset="1" stop-color="#252d42"/>
     </linearGradient>
-    <radialGradient id="graphics" cx="0" cy="0" r="1" gradientTransform="scale(1.05 1.15)">
-      <stop stop-color="#14a2b3"/>
-      <stop offset=".47" stop-color="#106071"/>
-      <stop offset=".8" stop-color="#0f4555"/>
-      <stop offset="1" stop-color="#0d3544"/>
-    </radialGradient>
-    <radialGradient id="tools" cx="0" cy="0" r="1">
-      <stop stop-color="#464f70"/>
-      <stop offset=".55" stop-color="#2e364c"/>
-      <stop offset="1" stop-color="#222a3b"/>
-    </radialGradient>
-    <filter id="shadow" x="-10%" y="-20%" width="120%" height="145%">
+    <linearGradient id="adapter" x2="0" y2="1">
+      <stop stop-color="#2a4352"/>
+      <stop offset="1" stop-color="#20333f"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-20%" width="120%" height="150%">
       <feGaussianBlur stdDeviation="7"/>
     </filter>
+    <marker id="arrow" viewBox="0 0 12 12" refX="10.5" refY="6" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M1 1L11 6 1 11Z" fill="#abd0df"/>
+    </marker>
+    <marker id="future-arrow" viewBox="0 0 12 12" refX="10.5" refY="6" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1L11 6 1 11Z" fill="#ffda50"/>
+    </marker>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; font-weight: 700; fill: #f7f9ff; text-anchor: middle; }
+      .label { font-size: 32px; }
+      .small { font-size: 25px; }
+      .detail { font-size: 26px; font-weight: 500; }
+      .crate { font-family: Consolas, 'Courier New', monospace; font-size: 28px; font-weight: 700; }
+      .cyan { fill: #82eff9; }
+      .yellow { fill: #ffda51; }
+      .soft { fill: #b7cfdd; }
+      .purple { fill: #ccd8ff; }
+      .dark { fill: #19212c; }
+      .flow { fill: none; stroke: #abd0df; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+      .arrow { marker-end: url(#arrow); }
+      .future-flow { fill: none; stroke: #ffda50; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 9 10; }
+      .future-arrow { marker-end: url(#future-arrow); }
+      .icon { stroke-width: 5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
   </defs>
-  <rect width="1655" height="950" fill="url(#background)"/>
-  <g font-family="Arial, Helvetica, sans-serif" font-weight="bold" text-anchor="middle" fill="#fafbff" font-size="33">
-    <!-- Input devices and replay source -->
-    <g fill="#85f5ff">
-      <text textLength="202" lengthAdjust="spacingAndGlyphs" x="426" y="53" font-size="32">Built-in inputs</text>
-      <text textLength="147" lengthAdjust="spacingAndGlyphs" x="156" y="219">Keyboard</text>
-      <text textLength="94" lengthAdjust="spacingAndGlyphs" x="425" y="219">Touch</text>
-      <text textLength="142" lengthAdjust="spacingAndGlyphs" x="694" y="219">.WAgame</text>
+
+  <rect width="1655" height="1034" fill="url(#background)"/>
+
+  <!-- Input sources -->
+  <text class="label cyan" x="455" y="46">Built-in inputs</text>
+  <text class="label yellow" x="1227" y="46">Inputs we can add</text>
+
+  <g class="icon" stroke="#7cf4ff">
+    <!-- Replay file -->
+    <g transform="translate(-505 -24)">
+      <path d="M675 111h25l14 14v43h-39Z M700 111v16h14 M689 135v20l16-10Z"/>
     </g>
-    <g fill="#ffdd4c">
-      <text textLength="264" lengthAdjust="spacingAndGlyphs" x="1233" y="53" font-size="32">Inputs we can add</text>
-      <text textLength="163" lengthAdjust="spacingAndGlyphs" x="963" y="219">DualSense</text>
-      <text textLength="221" lengthAdjust="spacingAndGlyphs" x="1232" y="219">Online players</text>
-      <text textLength="31" lengthAdjust="spacingAndGlyphs" x="1500" y="219">AI</text>
+    <!-- Keyboard -->
+    <g transform="translate(294 -24)">
+      <rect x="123" y="118" width="65" height="42" rx="1"/>
+      <path d="M134 128h1m11 0h1m11 0h1m11 0h3 M134 138h1m11 0h1m11 0h1m11 0h3 M144 149h23"/>
     </g>
-    <g fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
-      <g stroke="#7cf4ff">
-        <rect x="123" y="118" width="65" height="42" rx="1"/>
-        <path d="M134 128h1m11 0h1m11 0h1m11 0h3 M134 138h1m11 0h1m11 0h1m11 0h3 M144 149h23"/>
-        <path d="M430 163h-14l-19-24q-2-5 4-7l13 8v-22a7 7 0 0 1 14 0v15q5-7 12 0l11 6v10l-9 14Z"/>
-        <path d="M675 111h25l14 14v43h-39Z M700 111v16h14 M689 135v20l16-10Z"/>
-      </g>
-      <g stroke="#ffda45">
-        <path d="M946 152l-9 10q-12 5-9-11l7-25q3-10 13-9h29q10-1 13 9l7 25q3 16-9 11l-9-10Z M941 134h15m-7.5-7.5v15 M975 138h1m6-10h1"/>
-        <circle cx="1232" cy="138" r="27"/>
-        <path d="M1205 138h54M1232 111q-25 27 0 54 25-27 0-54Z"/>
-        <path d="M1475 125h51v37h-51Z M1500 125v-13m-3 0h6M1488 139v3m24-3v3m-17 10h10M1468 139v9m65-9v9"/>
-      </g>
+    <!-- Touch -->
+    <g transform="translate(286 -24)">
+      <path d="M430 163h-14l-19-24q-2-5 4-7l13 8v-22a7 7 0 0 1 14 0v15q5-7 12 0l11 6v10l-9 14Z"/>
     </g>
-    <!-- Commands enter the shared simulation -->
-    <g stroke="#add1e6" stroke-width="5" fill="none">
-      <path d="M156 247v25h1345v-25M425 247v25m269-25v25m269-25v25m269-25v25M828 272v48"/>
-      <path d="M548 627v-31h559v31M828 498v31"/>
-    </g>
-    <path fill="#add1e6" d="M814 315h28l-14 17Z M534 625h28l-14 17Z M1093 625h28l-14 17Z"/>
-    <rect x="271" y="342" width="1113" height="161" rx="28" fill="#060911" filter="url(#shadow)"/>
-    <rect x="275" y="343" width="1105" height="155" rx="25" fill="url(#engine)" stroke="#0a1119" stroke-width="3"/>
-    <rect x="275" y="343" width="1105" height="155" rx="25" fill="url(#coral)"/>
-    <rect x="276" y="344" width="1103" height="153" rx="24" fill="none" stroke="url(#highlight)" stroke-width="2"/>
-    <g fill="#151c27">
-      <text textLength="550" lengthAdjust="spacingAndGlyphs" x="828" y="407" font-size="51">OpenWorms simulator</text>
-      <text textLength="769" lengthAdjust="spacingAndGlyphs" x="828" y="460">Rust / 50 ticks per second / Deterministic physics</text>
-    </g>
-    <text textLength="211" lengthAdjust="spacingAndGlyphs" x="828" y="574" font-size="40">Game state</text>
-    <!-- Two independent consumers of game state -->
-    <g fill="#080d16" filter="url(#shadow)">
-      <rect x="50" y="652" width="935" height="252" rx="24"/>
-      <rect x="1015" y="652" width="590" height="252" rx="24"/>
-    </g>
-    <rect x="52" y="652" width="931" height="250" rx="23" fill="url(#graphics)" stroke="#40f6fa" stroke-width="4"/>
-    <rect x="1017" y="652" width="586" height="250" rx="23" fill="url(#tools)" stroke="#a1b1e6" stroke-width="4"/>
-    <path d="M102 800H932" stroke="#61a9bc" stroke-width="2"/>
-    <path d="M1069 800H1552" stroke="#8491b7" stroke-width="2"/>
-    <text textLength="313" lengthAdjust="spacingAndGlyphs" x="518" y="710" font-size="42" fill="#7cf9ff">Graphics packs</text>
-    <text textLength="515" lengthAdjust="spacingAndGlyphs" x="518" y="764">Minimal / Legacy / Your own pack</text>
-    <text textLength="609" lengthAdjust="spacingAndGlyphs" x="518" y="857">Desktop apps / Web browsers / Phones</text>
-    <text textLength="297" lengthAdjust="spacingAndGlyphs" x="1310" y="710" font-size="42" fill="#d2deff">Headless tools</text>
-    <text textLength="326" lengthAdjust="spacingAndGlyphs" x="1310" y="764">No graphics required</text>
-    <text textLength="399" lengthAdjust="spacingAndGlyphs" x="1310" y="857">Replay checks / Statistics</text>
   </g>
+
+  <g class="icon" stroke="#ffda45">
+    <g transform="translate(0 -24)">
+      <path d="M946 152l-9 10q-12 5-9-11l7-25q3-10 13-9h29q10-1 13 9l7 25q3 16-9 11l-9-10Z M941 134h15m-7.5-7.5v15 M975 138h1m6-10h1"/>
+    </g>
+    <g transform="translate(0 -24)">
+      <circle cx="1232" cy="138" r="27"/>
+      <path d="M1205 138h54M1232 111q-25 27 0 54 25-27 0-54Z"/>
+    </g>
+    <g transform="translate(0 -24)">
+      <path d="M1475 125h51v37h-51Z M1500 125v-13m-3 0h6M1488 139v3m24-3v3m-17 10h10M1468 139v9m65-9v9"/>
+    </g>
+  </g>
+
+  <g class="label">
+    <text class="cyan" x="190" y="178">.WAgame</text>
+    <text class="cyan" x="450" y="178">Keyboard</text>
+    <text class="cyan" x="711" y="178">Touch</text>
+    <text class="yellow" x="963" y="178">DualSense</text>
+    <text class="yellow" x="1232" y="178">Online players</text>
+    <text class="yellow" x="1500" y="178">AI</text>
+  </g>
+
+  <!-- Different sources share the command boundary -->
+  <g class="flow">
+    <path d="M190 198V224"/>
+    <path d="M450 198V211H711V198M580 211V224"/>
+    <path d="M345 294V326H828M700 294V326"/>
+    <path class="arrow" d="M828 326V347"/>
+    <path class="arrow" d="M153 294V347"/>
+    <path class="arrow" d="M220 411V531H320"/>
+    <path class="arrow" d="M828 413V455"/>
+  </g>
+  <g class="future-flow">
+    <path d="M963 198V217H1500V198M1232 198V217M1232 217V232"/>
+    <path class="future-arrow" d="M1232 289V379H1113"/>
+  </g>
+
+  <!-- Real crate entry points -->
+  <rect x="52" y="224" width="404" height="70" rx="16" fill="url(#adapter)" stroke="#68d9e7" stroke-width="2.5"/>
+  <text class="crate cyan" x="254" y="253" style="font-size:26px">ow-formats → ow-playback</text>
+  <text class="detail" x="254" y="280">Replay decoding &amp; feed</text>
+
+  <rect x="478" y="224" width="444" height="70" rx="16" fill="url(#adapter)" stroke="#68d9e7" stroke-width="2.5"/>
+  <text class="crate cyan" x="700" y="253" style="font-size:26px">ow-bindings → ow-controls</text>
+  <text class="detail" x="700" y="280">Key mapping &amp; player actions</text>
+
+  <text class="small yellow" x="1232" y="257">Custom adapters</text>
+  <text class="detail soft" x="1232" y="284">Send game commands</text>
+
+  <rect x="52" y="347" width="336" height="64" rx="16" fill="url(#adapter)" stroke="#68d9e7" stroke-width="2.5"/>
+  <text class="crate cyan" x="220" y="373">ow-setup</text>
+  <text class="detail" x="220" y="398" style="font-size:24px">Maps &amp; rules</text>
+
+  <rect x="542" y="347" width="571" height="66" rx="17" fill="#224653" stroke="#80edf5" stroke-width="3"/>
+  <text class="crate cyan" x="828" y="375" style="font-size:32px">ow-input</text>
+  <text class="detail" x="828" y="402">Ordered commands</text>
+
+  <!-- Shared simulator -->
+  <rect x="313" y="450" width="1029" height="172" rx="29" fill="#080d15" filter="url(#shadow)"/>
+  <rect x="320" y="455" width="1015" height="160" rx="25" fill="url(#engine)" stroke="#ffd97b" stroke-width="3"/>
+  <text class="crate dark" x="828" y="506" style="font-size:58px">ow-sim</text>
+  <text class="dark" x="828" y="549" style="font-size:34px">Deterministic simulator · 50 ticks/s</text>
+  <rect x="459" y="566" width="347" height="36" rx="18" fill="#ffeaab" fill-opacity=".72" stroke="#ce783a" stroke-width="1.5"/>
+  <rect x="850" y="566" width="347" height="36" rx="18" fill="#ffeaab" fill-opacity=".72" stroke="#ce783a" stroke-width="1.5"/>
+  <text class="crate dark" x="632" y="591" style="font-size:24px">ow-types <tspan style="font-family:Arial,Helvetica,sans-serif;font-weight:600">· Fixed-point</tspan></text>
+  <text class="crate dark" x="1023" y="591" style="font-size:24px">ow-math <tspan style="font-family:Arial,Helvetica,sans-serif;font-weight:600">· Geometry &amp; RNG</tspan></text>
+
+  <!-- Possible simulation extensions -->
+  <path d="M1352 535H1378M1365 522V548" fill="none" stroke="#ffda50" stroke-width="5" stroke-linecap="round"/>
+  <rect x="1395" y="488" width="208" height="94" rx="17" fill="#34312f" stroke="#ffda50" stroke-width="2.5" stroke-dasharray="8 7"/>
+  <text class="crate yellow" x="1499" y="526" style="font-size:28px">.wasm mods</text>
+  <text class="detail yellow" x="1499" y="554" style="font-size:21px">Future extension</text>
+
+  <!-- Sim state has independent interactive and headless consumers -->
+  <path class="flow" d="M828 615V638M828 685V700H532V727M828 700H1333V727"/>
+  <path fill="#abd0df" d="M519 722h26l-13 16Z M1320 722h26l-13 16Z"/>
+  <text x="828" y="675" style="font-size:37px">World state &amp; game events</text>
+
+  <!-- Presentation -->
+  <rect x="50" y="738" width="990" height="250" rx="26" fill="#080d16" filter="url(#shadow)"/>
+  <rect x="52" y="737" width="986" height="256" rx="25" fill="url(#graphics)" stroke="#54eff5" stroke-width="3.5"/>
+  <text class="crate cyan" x="545" y="778" style="font-size:39px">ow-viewer</text>
+  <text class="detail" x="545" y="810">Interactive replay &amp; local play</text>
+
+  <path d="M690 824V906M94 918H996" stroke="#82c7d4" opacity=".65" stroke-width="1.7"/>
+  <text class="crate cyan" x="380" y="850" style="font-size:29px">ow-scene → ow-themes</text>
+    <text class="detail" x="380" y="877" style="font-size:25px">Scene data → graphics packs</text>
+  <text class="detail" x="380" y="902" style="font-size:23px">Minimal · Legacy · Your own pack</text>
+  <text class="crate cyan" x="850" y="850" style="font-size:29px">ow-audio</text>
+  <text class="detail" x="850" y="877" style="font-size:25px">Sound packs &amp; mixing</text>
+
+  <path d="M545 929V980" stroke="#82c7d4" opacity=".65" stroke-width="1.7"/>
+  <text class="crate" x="300" y="953">openworms-web</text>
+  <text class="detail" x="300" y="981" style="font-size:25px">Browsers · Phones</text>
+  <text class="crate" x="790" y="953">openworms-desktop</text>
+  <text class="detail" x="790" y="981" style="font-size:25px">Windows · <tspan class="crate" style="font-size:25px">ow-render</tspan> GPU</text>
+
+  <!-- Headless app -->
+  <rect x="1066" y="738" width="539" height="250" rx="26" fill="#080d16" filter="url(#shadow)"/>
+  <rect x="1068" y="737" width="535" height="256" rx="25" fill="url(#headless)" stroke="#aabbf2" stroke-width="3.5"/>
+  <g transform="translate(1123 766)" fill="none" stroke="#cbd8ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="0" y="0" width="86" height="58" rx="8"/>
+    <path d="M18 18L32 29 18 40M44 40H65"/>
+  </g>
+  <text class="purple" x="1396" y="794" style="font-size:36px">Headless tools</text>
+  <text class="crate" x="1335" y="854" style="font-size:31px">openworms-cli</text>
+  <text class="detail" x="1335" y="884">Replay checks · Map export</text>
+  <path d="M1107 918H1564" stroke="#a4b2dc" opacity=".65" stroke-width="1.7"/>
+  <text class="detail purple" x="1335" y="962">Powered by <tspan class="crate" style="font-size:26px">ow-playback</tspan></text>
 </svg>
