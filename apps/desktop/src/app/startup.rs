@@ -256,6 +256,7 @@ fn run_with_language(selected_language: &mut Arc<Language>) -> Result<()> {
             .into());
     }
     let mut interpolation_enabled = display.interpolation;
+    let mut extrapolation_ms = 0;
     let mut window = Window::new(&language, display.window_width, display.window_height)?;
     if let Err(error) = migration {
         platform::alert(
@@ -396,6 +397,7 @@ fn run_with_language(selected_language: &mut Arc<Language>) -> Result<()> {
                 session.start_graphics(&preferred_graphics);
                 session.last = Instant::now();
                 session.interpolation_enabled = interpolation_enabled;
+                session.playback.set_extrapolation_ms(extrapolation_ms);
                 session.fps = display.fps.unwrap_or_else(|| window.display_refresh_rate());
                 session.library = library;
                 played = true;
@@ -405,7 +407,7 @@ fn run_with_language(selected_language: &mut Arc<Language>) -> Result<()> {
                 file = loop {
                     let next = retry
                         .take()
-                        .or_else(|| session.play(&mut window, browse_root, &assets));
+                        .or_else(|| session.play(&mut window, browse_root));
                     let Some(candidate) = next else { break None };
                     match load(&candidate) {
                         Ok(loaded) => {
@@ -436,6 +438,7 @@ fn run_with_language(selected_language: &mut Arc<Language>) -> Result<()> {
                 session.volume.save(&assets, &window, &language);
                 settings.audio.replay_volume = Some(session.volume.level);
                 interpolation_enabled = session.interpolation_enabled;
+                extrapolation_ms = session.playback.extrapolation_ms();
                 if let Some(selected) = session.chosen_graphics {
                     preferred_graphics = selected;
                 }

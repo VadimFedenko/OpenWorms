@@ -5,5 +5,5 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-ow-viewer.workspace = true
+ow-controls.workspace = true
 ow-scene.workspace = true

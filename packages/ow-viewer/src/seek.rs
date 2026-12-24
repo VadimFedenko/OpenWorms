@@ -362,14 +362,27 @@ impl<
 
     /// Both interactive and blocking seeks resume at the nearest available step.
     pub fn prepare_seek(&mut self, step: usize) {
+        self.prepare_target(super::SeekTarget::Position(step));
+    }
+
+    pub(super) fn prepare_target(&mut self, target: super::SeekTarget) {
+        use super::SeekTarget;
+        let limit = match target {
+            SeekTarget::NextTurn(_) => return, // Must observe each turn boundary.
+            SeekTarget::Position(step) => Some(step),
+            SeekTarget::End => None,
+        };
         self.return_to_replay();
-        let reset = step < self.position || self.failed.is_some() || (step == 0 && self.ended);
+        let reset = self.failed.is_some()
+            || limit.is_some_and(|step| step < self.position || (step == 0 && self.ended));
         let point = self
             .seek_history
             .indexed
             .iter()
             .chain(&self.seek_history.recent)
-            .filter(|p| p.position <= step && (reset || p.position > self.position))
+            .filter(|p| {
+                limit.is_none_or(|step| p.position <= step) && (reset || p.position > self.position)
+            })
             .max_by_key(|p| p.position);
         let Some(point) = point else {
             if reset {

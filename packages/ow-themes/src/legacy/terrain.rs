@@ -310,7 +310,12 @@ impl Terrain {
             let bottom = screen_row(view, canvas, scene.water_surface_y_px + 40);
             canvas.rect(0, top, canvas.width, bottom - top, water);
         }
-        self.water_wave_rows(canvas, view, scene, &[0, -1, -2]);
+        let rows: &[i32] = if scene.display.detail == 0 {
+            &[0]
+        } else {
+            &[0, -1, -2]
+        };
+        self.water_wave_rows(canvas, view, scene, rows);
     }
 
     fn water_wave_rows(

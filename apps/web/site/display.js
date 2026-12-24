@@ -79,7 +79,7 @@ export function displaySettings(stage, resize, redraw) {
       previous = saved(preferenceKey);
       try {
         const values = JSON.parse(previous);
-        if (Array.isArray(values) && values.length === 13 && values.every(Number.isInteger))
+        if (Array.isArray(values) && values.every(Number.isInteger))
           viewer.restore_view_preferences(Int32Array.from(values));
       } catch {}
       detail.value = String(viewer.detail());

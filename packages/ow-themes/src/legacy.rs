@@ -179,6 +179,20 @@ impl GraphicsPack for IndexedScene {
         crate::match_hud::transition(&mut SpriteCanvas::recording(view, canvas), scene);
     }
 
+    fn replay_end(
+        &self,
+        view: Viewport,
+        commands: Option<&mut crate::Canvas>,
+        pixels: &mut [u32],
+        caption: &str,
+        amount: u32,
+    ) {
+        let amount = amount.min(256);
+        if let Some(mut surface) = crate::replay_end_surface(view, commands, pixels, amount) {
+            self.ui.replay_end_caption(&mut surface, caption, amount);
+        }
+    }
+
     fn reset(&mut self) {
         self.terrain.reset();
         self.trajectories.clear();

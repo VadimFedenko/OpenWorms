@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: 0BSD
 use crate::Viewer;
 use ow_bindings::{Bindings, Chord, Command};
-use ow_scene::{HudBindings, Language};
-use ow_viewer::SpeedShortcut;
+use ow_scene::Language;
+use ow_viewer::CommandEffect;
 use std::{cell::RefCell, sync::Arc};
 use wasm_bindgen::prelude::*;
 
@@ -140,18 +140,7 @@ pub fn input_action(
                     || matches!(action, Command::CenterWorm | Command::LockWorm)
                 {
                     "hold"
-                } else if matches!(
-                    action,
-                    Command::Back
-                        | Command::Forward
-                        | Command::FrameBack
-                        | Command::FrameForward
-                        | Command::PauseStep
-                        | Command::ChatGrow
-                        | Command::ChatShrink
-                        | Command::ZoomIn
-                        | Command::ZoomOut
-                ) {
+                } else if action.repeatable() {
                     "repeat"
                 } else {
                     ""
@@ -235,34 +224,39 @@ pub fn edited_bindings(
 }
 
 impl Viewer {
+    pub(super) fn dispatch(
+        &mut self,
+        action: Command,
+        index: usize,
+        seek_step: usize,
+        shift: bool,
+    ) {
+        let effect = self
+            .playback
+            .dispatch_command(action, index, seek_step, shift);
+        match effect {
+            CommandEffect::Transport
+                if !matches!(action, Command::NextTurn | Command::PauseStep) =>
+            {
+                self.problem.clear()
+            }
+            CommandEffect::ModeSwitch if !self.local() => self.problem.clear(),
+            _ => {}
+        }
+    }
+
     pub(super) fn refresh_presentation(&mut self) {
-        use Command::*;
         let lang = language();
         self.playback.set_language(Arc::clone(&lang));
         self.language = lang;
         let hints = BINDINGS.with(|slot| {
-            slot.borrow().as_ref().map(|bindings| HudBindings {
-                chat_show: bindings
-                    .display_hint(ChatShow, self.local(), &self.language)
-                    .unwrap_or_default(),
-                chat_toggle_players: bindings.indexed_hints(
-                    ChatTogglePlayer,
-                    self.local(),
-                    &self.language,
-                ),
-                weapon_groups: bindings.indexed_hints(WeaponGroup, true, &self.language),
-            })
+            slot.borrow()
+                .as_ref()
+                .map(|bindings| bindings.hud_hints(self.local(), &self.language))
         });
         if let Some(hints) = hints {
             self.playback.set_hud_bindings(hints);
         }
-    }
-
-    fn seek_origin(&self) -> usize {
-        self.playback
-            .target()
-            .filter(|&value| value != usize::MAX)
-            .unwrap_or(self.position())
     }
 }
 
@@ -298,72 +292,6 @@ impl Viewer {
         if !pressed || !accepted(action) {
             return;
         }
-        let at = self.seek_origin();
-        match action {
-            TakeOver => self.take_over(),
-            PlayPause => self.toggle(),
-            NextTurn => self.skip_turn(),
-            Bookmark => self.playback.set_bookmark(Some(self.position())),
-            ClearBookmark => self.playback.set_bookmark(None),
-            Restart => {
-                self.problem.clear();
-                self.playback.restart_from_bookmark();
-            }
-            PauseStep => self.playback.pause_step(at),
-            Speed | SpeedFast | SpeedSlow | SpeedVerySlow => {
-                let mode = match action {
-                    Speed => SpeedShortcut::Normal,
-                    SpeedFast => SpeedShortcut::Fast,
-                    SpeedSlow => SpeedShortcut::Slow,
-                    _ => SpeedShortcut::VerySlow,
-                };
-                self.playback.clock_mut().set_shortcut_rate(index, mode);
-                self.pause(false);
-            }
-            SpeedUp => self.playback.clock_mut().faster(),
-            SpeedDown => self.playback.clock_mut().slower(),
-            Back => self.seek(at.saturating_sub(seek_step)),
-            Forward => self.seek(at.saturating_add(seek_step)),
-            FrameBack => {
-                self.pause(true);
-                self.seek(at.saturating_sub(1));
-            }
-            FrameForward => {
-                self.pause(true);
-                self.seek(at.saturating_add(1));
-            }
-            ReplayStart => self.seek(0),
-            ReplayEnd => self.seek_end(),
-            ChatShow => self.chat_visible(true, false),
-            ChatHide => self.chat_visible(false, false),
-            ChatGrow => self.chat_resize(1),
-            ChatShrink => self.chat_resize(-1),
-            ChatLock => self.chat_visible(true, true),
-            ChatUnlock => self.chat_visible(false, true),
-            ChatTogglePlayer => self.chat_toggle_player(index),
-            WeaponPanel | PinWeaponPanel => {
-                self.playback.camera_pan_button(false);
-                if action == WeaponPanel {
-                    self.playback.toggle_inventory();
-                } else {
-                    self.playback.toggle_inventory_pin();
-                }
-            }
-            CameraFollow | CameraLock => self.playback.camera_follow(action == CameraLock, shift),
-            WormInfo => self.cycle_worm_info(),
-            WormInfoOpacity => self.playback.toggle_worm_info_opacity(),
-            TeamStatusAutohide => self.playback.toggle_team_status_autohide(),
-            ExtraInfo => self.playback.toggle_extra_info(),
-            Hud => self.playback.toggle_hud(),
-            ZoomIn | ZoomOut => {
-                let view = self.playback.viewport();
-                self.playback.zoom(
-                    if action == ZoomIn { 1 } else { -1 },
-                    ((view.width / 2) as i32, (view.height / 2) as i32),
-                );
-            }
-            ReplayShot if self.playback.toggle_shot_replay() => self.pause(false),
-            _ => {}
-        }
+        self.dispatch(action, index, seek_step, shift);
     }
 }

@@ -996,6 +996,32 @@ pub struct IndexedHud {
 }
 
 impl IndexedHud {
+    pub(super) fn replay_end_caption(
+        &self,
+        canvas: &mut SpriteCanvas<'_>,
+        caption: &str,
+        amount: u32,
+    ) {
+        let face = self.panel.board_face.as_ref().unwrap_or(&self.panel.plain);
+        let limit = canvas.width * 9 / 10;
+        let mut text = std::borrow::Cow::Borrowed(caption);
+        if face.width_text(caption) > limit {
+            let suffix = "...";
+            let head = fit_text(caption, limit - face.width_text(suffix), |part| {
+                face.width_text(part)
+            });
+            text = format!("{head}{suffix}").into();
+        }
+        let x = (canvas.width - face.width_text(&text)) / 2;
+        let y = (canvas.height - face.height()) / 2;
+        if amount == 256 {
+            face.draw_text(canvas, x, y, &text);
+        } else {
+            face.tinted(crate::raster::mix(0, self.panel.inks.plain, amount))
+                .draw_text(canvas, x, y, &text);
+        }
+    }
+
     pub(super) fn world_labels(
         &self,
         canvas: &mut SpriteCanvas<'_>,

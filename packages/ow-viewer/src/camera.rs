@@ -9,6 +9,7 @@ use ow_controls::CameraInput;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct FollowProjection {
+    inset: usize,
     width: usize,
     height: usize,
     zoom: i32,
@@ -16,6 +17,7 @@ pub(super) struct FollowProjection {
 
 #[derive(Clone)]
 pub(super) struct Camera {
+    inset: usize,
     pub view: Viewport,
     pub manual: bool,
     pub home: bool,
@@ -41,6 +43,7 @@ impl Camera {
         let center = scene.focus.unwrap_or((map.0 / 2, map.1 / 2));
         let b = world.state().bounds;
         let mut camera = Self {
+            inset: 0,
             view: Viewport {
                 width: 1280,
                 height: 720,
@@ -93,7 +96,7 @@ impl Camera {
         // must never count towards the width available for zooming out.
         let width_zoom = axis(self.view.width, self.map.0);
         let required = if self.closed {
-            width_zoom.max(axis(self.view.height, self.bottom() - self.bounds.1))
+            width_zoom.max(axis(self.visible_height(), self.bottom() - self.bounds.1))
         } else {
             width_zoom
         };
@@ -115,6 +118,43 @@ impl Camera {
         self.clamp();
     }
 
+    fn visible_height(&self) -> usize {
+        self.view.height.saturating_sub(self.inset).max(1)
+    }
+
+    pub fn set_inset(&mut self, inset: usize) {
+        if self.inset == inset {
+            return;
+        }
+        // Keep a camera resting on an edge there even while playback is paused.
+        let limits = |c: &Self| [i32::MIN, i32::MAX].map(|y| c.limit((0, y)).1);
+        let [top, bottom] = limits(self);
+        self.inset = inset;
+        let [new_top, new_bottom] = limits(self);
+        let adjust = |y: i64| {
+            if y >> 16 <= i64::from(top) {
+                i64::from(new_top) << 16
+            } else if y >> 16 >= i64::from(bottom) {
+                i64::from(new_bottom) << 16
+            } else {
+                y
+            }
+        };
+        self.view.center.1 = (adjust(i64::from(self.view.center.1) << 16) >> 16) as i32;
+        self.position.1 = adjust(self.position.1);
+        self.target.1 = adjust(self.target.1);
+        self.motion_target.1 = adjust(self.motion_target.1);
+        self.clamp();
+    }
+
+    // Camera coordinates refer to the unobscured area. Rendering and pointer
+    // input use the full surface, whose midpoint is higher.
+    pub fn projected(&self, mut view: Viewport) -> Viewport {
+        let half = |h: usize| (h as u64 * 128).div_ceil(view.zoom_256 as u64) as i32;
+        view.center.1 -= half(view.height) - half(self.visible_height());
+        view
+    }
+
     fn clamp(&mut self) {
         self.view.zoom_256 = self.view.zoom_256.max(self.min_zoom());
         self.view.center = self.limit(self.view.center);
@@ -132,7 +172,7 @@ impl Camera {
         };
         (
             axis(center.0, self.view.width, left, right),
-            axis(center.1, self.view.height, top, self.bottom()),
+            axis(center.1, self.visible_height(), top, self.bottom()),
         )
     }
 
@@ -186,7 +226,9 @@ impl Camera {
     }
 
     pub fn zoom(&mut self, zoom_direction: i32, screen_anchor: (i32, i32)) {
-        let anchor_before_zoom = self.view.world(screen_anchor.0, screen_anchor.1);
+        let anchor_before_zoom = self
+            .projected(self.view)
+            .world(screen_anchor.0, screen_anchor.1);
         let previous_zoom_256 = self.view.zoom_256;
         let zoom = i64::from(previous_zoom_256);
         let next = if zoom_direction > 0 {
@@ -199,7 +241,9 @@ impl Camera {
         if self.view.zoom_256 == previous_zoom_256 {
             return;
         }
-        let anchor_after_zoom = self.view.world(screen_anchor.0, screen_anchor.1);
+        let anchor_after_zoom = self
+            .projected(self.view)
+            .world(screen_anchor.0, screen_anchor.1);
         self.set_center((
             self.view.center.0 + anchor_before_zoom.0 - anchor_after_zoom.0,
             self.view.center.1 + anchor_before_zoom.1 - anchor_after_zoom.1,
@@ -227,6 +271,7 @@ impl Camera {
 
     pub fn follow_projection(&self) -> Option<FollowProjection> {
         (!self.manual && !self.home).then_some(FollowProjection {
+            inset: self.inset,
             width: self.view.width,
             height: self.view.height,
             zoom: self.view.zoom_256,
@@ -234,6 +279,7 @@ impl Camera {
     }
 
     pub fn set_follow_projection(&mut self, projection: FollowProjection) {
+        self.inset = projection.inset;
         self.view.zoom_256 = projection.zoom;
         self.resize(projection.width, projection.height);
     }
@@ -367,7 +413,7 @@ impl Camera {
             self.target = fit_focus(
                 previous,
                 [(b.left.raw(), b.right.raw()), (b.top.raw(), b.bottom.raw())],
-                [reach(self.view.width), reach(self.view.height)],
+                [reach(self.view.width), reach(self.visible_height())],
                 focus.explicit_bounds.is_some(),
             );
         }
@@ -494,6 +540,24 @@ mod tests {
         camera.view.zoom_256 = 256;
         camera.set_center((800, 500));
         camera
+    }
+
+    #[test]
+    fn top_inset_preserves_edges_and_centers_the_visible_area() {
+        let mut camera = test_camera();
+        camera.resize(800, 600);
+        for (center, expected) in [(300, 150), (500, 375), (700, 300)] {
+            camera.set_center((800, center));
+            camera.set_inset(150);
+            let view = camera.projected(camera.view);
+            assert_eq!(
+                view.screen(800, if center == 300 { 0 } else { center }).1,
+                expected
+            );
+            assert_eq!(view.world(400, 375), camera.view.center);
+            camera.set_inset(0);
+            assert_eq!(camera.view.center, (800, center));
+        }
     }
 
     #[test]

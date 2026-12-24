@@ -59,6 +59,7 @@ pub enum ControlScope {
 }
 
 /// One instance per input source. Create a fresh instance when replacing the world.
+#[derive(Clone)]
 pub struct PlayerInput {
     scope: ControlScope,
     turn: Option<(i32, WormAddress)>,

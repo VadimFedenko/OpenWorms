@@ -269,8 +269,23 @@ impl Command {
         .to_owned()
     }
 
-    pub fn game_key(self, index: usize) -> Option<ow_viewer::GameKey> {
-        use ow_viewer::GameKey as K;
+    pub fn repeatable(self) -> bool {
+        use Command::*;
+        matches!(
+            self,
+            Back | Forward
+                | FrameBack
+                | FrameForward
+                | PauseStep
+                | ChatGrow
+                | ChatShrink
+                | ZoomIn
+                | ZoomOut
+        )
+    }
+
+    pub fn game_key(self, index: usize) -> Option<ow_controls::GameKey> {
+        use ow_controls::GameKey as K;
         Some(match self {
             Self::MoveLeft => K::Left,
             Self::MoveRight => K::Right,
@@ -797,6 +812,15 @@ impl Bindings {
             .iter()
             .find(|entry| entry.active(local) && entry.action == command)
             .map(|entry| entry.keys.as_str())
+    }
+
+    pub fn hud_hints(&self, local: bool, lang: &Language) -> ow_scene::HudBindings {
+        use Command::*;
+        ow_scene::HudBindings {
+            chat_show: self.display_hint(ChatShow, local, lang).unwrap_or_default(),
+            chat_toggle_players: self.indexed_hints(ChatTogglePlayer, local, lang),
+            weapon_groups: self.indexed_hints(WeaponGroup, true, lang),
+        }
     }
 
     pub fn indexed_hints(&self, command: Command, local: bool, lang: &Language) -> Vec<String> {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: 0BSD
 mod audio;
 mod input;
+mod preferences;
 use ow_playback::PlaybackEnd;
 use ow_themes::external::{Bundle, GraphicsManifest};
 use ow_viewer::{OwnedViewer, Progress};
@@ -298,6 +299,15 @@ impl Viewer {
         self.playback.set_hud_percent(percent.clamp(25, 250));
     }
 
+    pub fn extrapolation_ms(&self) -> u16 {
+        self.playback.extrapolation_ms()
+    }
+
+    pub fn set_extrapolation_ms(&mut self, ms: u16) {
+        self.playback.set_extrapolation_ms(ms);
+        self.contours = None;
+    }
+
     pub fn detail(&self) -> u8 {
         self.playback.detail()
     }
@@ -311,11 +321,13 @@ impl Viewer {
     }
 
     pub fn view_preferences(&self) -> Vec<i32> {
-        self.playback.view_preferences().to_vec()
+        preferences::encode(self.playback.view_preferences())
     }
 
     pub fn restore_view_preferences(&mut self, values: &[i32]) {
-        self.playback.restore_view_preferences(values);
+        if let Some(prefs) = preferences::decode(values) {
+            self.playback.restore_view_preferences(prefs);
+        }
     }
 
     pub fn hud_visible(&self) -> bool {
@@ -335,10 +347,17 @@ impl Viewer {
 
     pub fn graphics_projection(&self) -> Vec<i32> {
         let v = self.playback.viewport();
-        vec![v.center.0, v.center.1, v.zoom_256, i32::from(v.hud)]
+        vec![
+            v.center.0,
+            v.center.1,
+            v.zoom_256,
+            i32::from(v.hud),
+            self.playback.world().frame().0 as i32,
+        ]
     }
 
-    pub fn graphics_poses(&self, width: usize, height: usize) -> Vec<i32> {
+    pub fn graphics_poses(&mut self, width: usize, height: usize) -> Vec<i32> {
+        self.playback.prepare_prediction();
         let scene = self.playback.visible_scene();
         let view = ow_themes::Viewport {
             width,
@@ -355,6 +374,7 @@ impl Viewer {
         words: &[i32],
     ) -> Result<(), String> {
         self.contours = None;
+        self.playback.prepare_prediction();
         let scene = self.playback.visible_scene();
         let view = ow_themes::Viewport {
             width,
@@ -400,7 +420,7 @@ impl Viewer {
         let phase = if self.paused() || self.seeking() {
             65536
         } else {
-            self.playback.clock().fraction()
+            self.playback.clock().fraction().min(65535).min(65535)
         };
 
         let (pixels, size) = match self.contours.take() {
@@ -422,7 +442,8 @@ impl Viewer {
         self.playback.request_seek(position);
     }
     pub fn seek_end(&mut self) {
-        self.seek(usize::MAX);
+        self.problem.clear();
+        self.playback.request_end();
     }
     pub fn set_window_active(&mut self, active: bool) {
         self.playback.clock_mut().set_window_active(active);
@@ -431,8 +452,7 @@ impl Viewer {
         self.playback.clock_mut().pause(value);
     }
     pub fn toggle(&mut self) {
-        self.problem.clear();
-        self.playback.toggle_playback();
+        self.dispatch(ow_bindings::Command::PlayPause, 0, 0, false);
     }
     pub fn step(&mut self) {
         self.pause(true);
@@ -546,12 +566,7 @@ impl Viewer {
         self.playback.can_take_over()
     }
     pub fn take_over(&mut self) {
-        if self.local() {
-            self.playback.return_to_replay();
-            self.problem.clear();
-        } else {
-            self.playback.take_over();
-        }
+        self.dispatch(ow_bindings::Command::TakeOver, 0, 0, false);
     }
     pub fn release_keys(&mut self) {
         self.playback.release_game_keys();
@@ -616,7 +631,7 @@ impl Viewer {
         self.playback.previous_turn();
     }
     pub fn skip_turn(&mut self) {
-        self.playback.skip_turn();
+        self.dispatch(ow_bindings::Command::NextTurn, 0, 0, false);
     }
     pub fn speed(&mut self) {
         self.playback.clock_mut().cycle_toolbar_speed();

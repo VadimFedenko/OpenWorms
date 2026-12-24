@@ -6,44 +6,42 @@ impl Session {
             sound.clear()
         }
     }
+
+    fn transport_changed(&mut self) {
+        self.clear_audio();
+        if !self.playback.ended() && self.playback.failed().is_none() {
+            self.viewer_notice.clear();
+        }
+        self.last = Instant::now();
+    }
     pub(super) fn seek_replay_frame(&mut self, step: usize) {
-        self.clear_audio();
         self.playback.request_seek(step);
-        if !self.playback.ended() && self.playback.failed().is_none() {
-            self.viewer_notice.clear();
-        }
-        self.last = Instant::now();
+        self.transport_changed();
     }
-    pub(super) fn toggle(&mut self) {
-        self.clear_audio();
-        self.playback.toggle_playback();
-        if !self.playback.ended() && self.playback.failed().is_none() {
-            self.viewer_notice.clear();
-        }
-        self.last = Instant::now();
+    pub(super) fn seek_end(&mut self) {
+        self.playback.request_end();
+        self.transport_changed();
     }
-    pub(super) fn restart(&mut self) {
-        self.clear_audio();
-        self.playback.restart_from_bookmark();
-        if !self.playback.ended() && self.playback.failed().is_none() {
-            self.viewer_notice.clear();
+    pub(super) fn dispatch(&mut self, action: Command, index: usize, shift: bool) {
+        use ow_viewer::CommandEffect;
+        match action {
+            Command::PlayPause => self.release_keys(),
+            Command::WeaponPanel | Command::PinWeaponPanel => self.pan_key = None,
+            _ => {}
         }
-        self.last = Instant::now();
-    }
-    pub(super) fn skip_turn(&mut self) {
-        self.clear_audio();
-        self.playback.skip_turn();
-        if !self.playback.ended() && self.playback.failed().is_none() {
-            self.viewer_notice.clear();
+        match self
+            .playback
+            .dispatch_command(action, index, self.seek_step, shift)
+        {
+            CommandEffect::Transport => self.transport_changed(),
+            CommandEffect::Speed => self.clear_audio(),
+            CommandEffect::ModeSwitch => self.finish_mode_switch(),
+            CommandEffect::ShotReview => {
+                self.release_keys();
+                self.clear_audio();
+                self.last = Instant::now();
+            }
+            CommandEffect::None => {}
         }
-        self.last = Instant::now();
-    }
-    pub(super) fn pause_step(&mut self, at: usize) {
-        self.clear_audio();
-        self.playback.pause_step(at);
-        if !self.playback.ended() && self.playback.failed().is_none() {
-            self.viewer_notice.clear();
-        }
-        self.last = Instant::now();
     }
 }

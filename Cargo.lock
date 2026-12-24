@@ -689,8 +689,8 @@ dependencies = [
 name = "ow-bindings"
 version = "0.5.0"
 dependencies = [
+ "ow-controls",
  "ow-scene",
- "ow-viewer",
 ]
 
 [[package]]
@@ -795,6 +795,7 @@ name = "ow-viewer"
 version = "0.5.0"
 dependencies = [
  "ow-audio",
+ "ow-bindings",
  "ow-controls",
  "ow-formats",
  "ow-input",

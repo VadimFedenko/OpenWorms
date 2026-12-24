@@ -7,6 +7,19 @@ use std::time::Duration;
 pub struct SeekRequest(u64);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SeekTarget {
+    Position(usize),
+    NextTurn(i32),
+    End,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct PendingSeek {
+    id: SeekRequest,
+    target: SeekTarget,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Progress {
     Idle,
     Advanced,
@@ -23,7 +36,7 @@ pub(super) struct Transport {
     pub clock: PlaybackClock,
     pub bookmark: Option<usize>,
     serial: u64,
-    request: Option<(SeekRequest, usize, Option<i32>)>,
+    request: Option<PendingSeek>,
 }
 
 impl<
@@ -41,8 +54,14 @@ impl<
     pub fn set_bookmark(&mut self, value: Option<usize>) {
         self.transport.bookmark = value;
     }
-    pub fn target(&self) -> Option<usize> {
-        self.transport.request.map(|r| r.1)
+    pub fn target(&self) -> Option<SeekTarget> {
+        self.transport.request.map(|r| r.target)
+    }
+    pub fn seek_origin(&self) -> usize {
+        match self.target() {
+            Some(SeekTarget::Position(step)) => step,
+            _ => self.position,
+        }
     }
     pub fn failed(&self) -> Option<PlaybackError> {
         self.failed
@@ -57,34 +76,35 @@ impl<
         Progress::Cancelled
     }
     pub fn request_seek(&mut self, step: usize) -> SeekRequest {
-        self.begin_seek(step, None)
+        self.begin_seek(SeekTarget::Position(step))
+    }
+    pub fn request_end(&mut self) -> SeekRequest {
+        self.begin_seek(SeekTarget::End)
     }
     pub fn previous_turn(&mut self) {
         if self.live.is_none() {
-            let at = self
-                .target()
-                .filter(|&p| p != usize::MAX)
-                .unwrap_or(self.position);
+            let at = self.seek_origin();
             self.request_seek(self.timeline.previous(at));
         }
     }
     pub fn skip_turn(&mut self) {
         if self.live.is_none() && !self.ended && self.failed.is_none() {
-            let at = self
-                .target()
-                .filter(|&p| p != usize::MAX)
-                .unwrap_or(self.position);
+            let at = self.seek_origin();
             if let Some(next) = self.timeline.next(at) {
                 self.request_seek(next);
                 return;
             }
-            self.begin_seek(
-                usize::MAX,
-                Some(self.world().state().turn.current_turn_index),
-            );
+            self.begin_seek(SeekTarget::NextTurn(
+                self.world().state().turn.current_turn_index,
+            ));
         }
     }
-    fn turn_changed(&self, turn: i32) -> bool {
+    fn reached(&self, target: SeekTarget) -> bool {
+        let turn = match target {
+            SeekTarget::Position(step) => return self.position >= step,
+            SeekTarget::End => return false,
+            SeekTarget::NextTurn(turn) => turn,
+        };
         self.world().state().turn.current_turn_index != turn
             || self
                 .timeline
@@ -92,7 +112,7 @@ impl<
                 .binary_search_by_key(&self.position, |t| t.start)
                 .is_ok()
     }
-    fn begin_seek(&mut self, step: usize, turn: Option<i32>) -> SeekRequest {
+    fn begin_seek(&mut self, target: SeekTarget) -> SeekRequest {
         self.cancel_seek();
         self.transport.serial = self.transport.serial.wrapping_add(1);
         let id = SeekRequest(self.transport.serial);
@@ -102,10 +122,8 @@ impl<
         if let Some(audio) = self.audio_mut() {
             audio.reset();
         }
-        if turn.is_none() {
-            self.prepare_seek(step);
-        }
-        self.transport.request = Some((id, step, turn));
+        self.prepare_target(target);
+        self.transport.request = Some(PendingSeek { id, target });
         id
     }
     pub fn toggle_playback(&mut self) {
@@ -156,11 +174,13 @@ impl<
         }
         let request = self.transport.request;
         let local = self.playing_locally();
-        let count = if let Some((_, target, turn)) = request {
-            if turn.is_none() {
-                self.prepare_seek(target);
+        let count = if let Some(PendingSeek { target, .. }) = request {
+            // New checkpoints can arrive between updates.
+            self.prepare_target(target);
+            match target {
+                SeekTarget::Position(step) => budget.min(step.saturating_sub(self.position)),
+                _ => budget,
             }
-            budget.min(target.saturating_sub(self.position))
         } else {
             if self.ended {
                 return Progress::Ended;
@@ -203,9 +223,7 @@ impl<
                 status = Progress::Cancelled;
                 break;
             }
-            if let Some((_, _, Some(turn))) = request
-                && self.turn_changed(turn)
-            {
+            if request.is_some_and(|r| self.reached(r.target)) {
                 break;
             }
             if !proceed {
@@ -221,12 +239,12 @@ impl<
         if matches!(status, Progress::Ended | Progress::Failed(_)) {
             self.cancel_seek();
             self.clock_mut().pause(true);
-        } else if let Some((id, target, turn)) = request {
+        } else if let Some(PendingSeek { id, target }) = request {
             if self.transport.request != request {
                 return Progress::Cancelled;
             }
             self.align_chat_notification();
-            if self.position >= target || turn.is_some_and(|t| self.turn_changed(t)) {
+            if self.reached(target) {
                 self.cancel_seek();
                 status = Progress::Reached(id);
             } else {

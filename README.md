@@ -55,25 +55,41 @@ OpenWorms supports `.WAgame` versions **2 through 20**, all versions of **Rubber
 
 OpenWorms even plays old replays that WA.exe itself can't. W:A can mistake ordinary scheme settings for RubberWorm options. If the opening checksum fails with RubberWorm enabled, OpenWorms tries again without it and switches only if the checksum matches.
 
-## Deep graphics modding support 
+### More responsive than WA.exe
 
-Switch graphics packs **halfway through a turn** and the game keeps running.
+OpenWorms supports both **interpolation and extrapolation**. Instead of interpolating between two past frames, OpenWorms can interpolate towards a predicted future frame.
+
+As a result, OpenWorms can feel noticeably more responsive than WA.exe. You get smooth motion with optional compensation for input lag and up to 50 ms of adjustable extrapolation.
+
+## Deep support for graphics mods
+
+Switch Graphics Packs **halfway through a turn** while the game keeps running.
 
 <p align="center">
   <img src="docs/media/graphics.gif" width="604" alt="Switching from Legacy sprites to Minimal hitboxes while the replay keeps running">
 </p>
 
-**Minimal** draws the hitboxes. **Legacy** draws the original sprites. Both are ordinary folders in [User/Mods/Graphics](User/Mods/Graphics).
 
-Installing a [custom graphics pack](User/README.md#graphics-packs) works a lot like installing a Minecraft shader pack. Drop a folder or ZIP into `User/Mods/Graphics` on Windows, or import it in your browser. You can even [draw worm bodies with WebAssembly](apps/desktop/graphics-runtime/README.md).
 
-I'm working on a third pack myself, **Modern**. I'm building procedural 2.5D vector rigs for the worms so you can zoom right in and see every little detail of the original poses. Coming Soon&trade;
+Installing a [custom graphics pack](User/README.md#graphics-packs) works a lot like installing a Minecraft shader pack.
 
-## What will you build?
+**Minimal** draws the hitboxes. **Legacy** draws the original sprites. Both are ordinary folders in [User/Mods/Graphics](User/Mods/Graphics). You can even [draw worm bodies with WebAssembly](apps/desktop/graphics-runtime/README.md).
+
+## But wait, there's more:
+
+ReplayViewer also comes with... ReplayBrowser
+
+<p align="center">
+  <img src="docs/media/ReplayBrowser.webp" width="852" alt="Browsing a collection of W:A replays in ReplayBrowser">
+</p>
+
+One of my favorite little features of ReplayBrowser is the **Scheme Detector**. It looks at the scheme settings and the map to figure out what you were playing, then automatically sorts your replays into the right categories.
+
+## Modularity in the spirit of 4.0
 
 ![Keyboard, touch and replay commands feed the OpenWorms simulator. We can add DualSense, online players or AI. The game state drives graphics packs for apps and browsers or feeds analysis tools directly.](docs/media/architecture.svg)
 
-I put the code under [0BSD](LICENSE). Use it, change it, ship it. You don't owe me credit.
+I put the code under [0BSD](LICENSE). Use it, change it, do whatever you want. You don't owe me credit.
 
 [**Open a replay**](https://vadimfedenko.github.io/OpenWorms/) &middot; [Build a graphics pack](User/Mods/Graphics/Minimal/README.md) &middot; [Report a desync or pitch an idea](https://github.com/VadimFedenko/OpenWorms/issues)
 
@@ -91,8 +107,7 @@ Under [EU Directive 2009/24/EC, Articles 1(2), 5(3) and 6](https://eur-lex.europ
 <summary><strong>Controls, compatibility and known limits</strong></summary>
 
 - **Ctrl+P** switches between replay and local play. **P** pauses and **Ctrl+F** switches camera modes.
-- CPU teams and maps selected by number are unsupported.
-- Playback uses 50 ticks per second at normal speed and ignores the scheme’s Game Engine Speed multiplier.
+- Replays with CPU teams and ProjectX schemes are unsupported.
 
 [Local play](docs/replay-viewer.md#take-over-a-replay) &middot; [Chat](docs/replay-viewer.md#replay-chat) &middot; [Settings](User/README.md#language-and-controls) &middot; [Replay limits](docs/development.md#replay-limits-and-diagnostics)
 

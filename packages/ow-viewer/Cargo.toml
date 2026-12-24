@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+ow-bindings.workspace = true
 ow-input.workspace = true
 ow-controls.workspace = true
 ow-types.workspace = true

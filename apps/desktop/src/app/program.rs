@@ -415,11 +415,16 @@ impl Session {
             // Events have been handled since the consent dialog returned.
             let _ = permission.try_send(());
         }
+        self.playback.prepare_prediction();
         let key = (self.playback.target().is_none()
             && !matches!(self.drag, Some(PlayerDrag::Scrub)))
         .then(|| Key {
             epoch: self.programs.epoch,
-            tick: self.playback.position(),
+            tick: if self.playback.playing_locally() {
+                self.playback.world().frame().0 as usize
+            } else {
+                self.playback.position()
+            },
             view: self.playback.viewport(),
         });
         let mut ready = None;

@@ -65,9 +65,9 @@ impl Slides {
             inventory_dx: 0,
             inventory_bounds: None,
             repaint: self.inventory.moving() || self.menu.moving(),
-            chat_progress: None,
             menu_layout: None,
             menu_progress: Some(self.menu.position),
+            ..Default::default()
         };
         self.chat.feedback(&mut feedback);
         feedback

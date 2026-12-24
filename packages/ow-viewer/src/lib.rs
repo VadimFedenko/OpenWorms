@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: 0BSD
 //! Presentation of a recording with checksum diagnostics and an independent window UI clock.
 mod camera;
+mod hud;
+use hud::{ChatPanel, InventoryState};
+pub use hud::{HudPreferences, ViewPreferences};
+mod command;
+pub use command::CommandEffect;
 pub mod chat;
 pub use chat::sync_warning_key;
 
@@ -26,7 +31,35 @@ pub use seek::ViewerSeekPoint;
 #[cfg(feature = "index")]
 pub use seek::{IndexSpawner, IndexUpdates, ReplayIndexUpdate};
 use std::sync::Arc;
-pub use transport::{Progress, SeekRequest};
+pub use transport::{Progress, SeekRequest, SeekTarget};
+pub const MAX_EXTRAPOLATION_MS: u16 = 50;
+
+fn update_visuals(
+    world: &RoundWorld,
+    events: &[GameEvent],
+    effects: &mut Vec<VisualEffect>,
+    history: &mut DisplayHistory,
+) {
+    let frame = world.frame().0;
+    effects.retain(|fx| {
+        frame.wrapping_sub(fx.frame)
+            < match fx.kind {
+                ow_scene::EffectKind::Ember => 142,
+                ow_scene::EffectKind::Smoke if fx.puff_count.is_some() => 126,
+                ow_scene::EffectKind::Debris if fx.chip.is_some() => 100,
+                ow_scene::EffectKind::Smoke => 67,
+                ow_scene::EffectKind::Trail => 75,
+                _ => 55,
+            }
+    });
+    let first = effects.len();
+    effects.extend(
+        events
+            .iter()
+            .filter_map(|event| VisualEffect::from_event(event, frame)),
+    );
+    history.update(world, &effects[first..]);
+}
 
 fn legacy_style(art: &ow_setup::LandscapeArtwork) -> ow_themes::LandscapeStyle {
     ow_themes::LandscapeStyle {
@@ -54,6 +87,7 @@ pub type OwnedViewer = OwnedVisual<Box<dyn GraphicsPack>>;
 
 pub struct Presentation<G, W, R> {
     player: ow_playback::Player<W, R>,
+    extrapolation: u16,
     live: Option<Box<live::LocalPlay>>,
     transport: transport::Transport,
     seek_history: seek::History,
@@ -74,20 +108,10 @@ pub struct Presentation<G, W, R> {
     effects: Vec<VisualEffect>,
     display_history: DisplayHistory,
     chat: chat::ChatHistory,
-    chat_ui: chat::ChatUi,
-    chat_overlay_visible: bool,
-    chat_locked: bool,
-    chat_rows: [i32; 2],
-    worm_info: WormInfo,
-    worm_info_opaque: bool,
-    team_status_autohide: bool,
+    chat_panel: ChatPanel,
+    hud: HudPreferences,
     display: ow_scene::DisplayOptions,
-    stock_alliance: Option<u8>,
-    stock_tabs: Vec<(u8, u8)>,
-    extra_info: bool,
-    inventory: Option<bool>,
-    inventory_pinned: bool,
-    inventory_pointer: Option<(i32, i32)>,
+    inventory: InventoryState,
     pixels: Vec<u32>,
     image_size: (usize, usize),
     position: usize,
@@ -151,6 +175,7 @@ impl<
         }
         Self {
             player,
+            extrapolation: 0,
             live: None,
             transport: Default::default(),
             timeline: timeline::Timeline::new(initial.world()),
@@ -160,7 +185,7 @@ impl<
                 initial.world().state().round_initialization.game_logic_seed,
                 initial.world().frame().0,
             ),
-            chat_ui: chat::ChatUi::new(&initial.world().state().round_initialization.teams),
+            chat_panel: ChatPanel::new(&initial.world().state().round_initialization.teams),
             initial,
             camera,
             camera_controls: CameraControls::default(),
@@ -175,19 +200,9 @@ impl<
             events: Vec::new(),
             effects: Vec::new(),
             chat: chat::ChatHistory::default(),
-            chat_overlay_visible: false,
-            chat_locked: false,
-            chat_rows: [0; 2],
-            worm_info: WormInfo::Full,
-            worm_info_opaque: true,
-            team_status_autohide: false,
+            hud: HudPreferences::default(),
             display: Default::default(),
-            stock_alliance: None,
-            stock_tabs: Vec::new(),
-            extra_info: true,
-            inventory: None,
-            inventory_pinned: false,
-            inventory_pointer: None,
+            inventory: InventoryState::default(),
             pixels: Vec::new(),
             image_size: (0, 0),
             position: 0,
@@ -245,8 +260,8 @@ impl<
     }
     pub fn set_viewing_alliance(&mut self, alliance: Option<u8>) {
         self.display.alliance = alliance;
-        self.stock_alliance = None;
-        self.stock_tabs.clear();
+        self.inventory.stock_alliance = None;
+        self.inventory.stock_tabs.clear();
     }
     pub fn set_round_clock(&mut self, enabled: bool) {
         self.display.round_clock = enabled;
@@ -333,10 +348,10 @@ impl<
     }
 
     pub fn viewport(&self) -> Viewport {
-        Viewport {
+        self.camera.projected(Viewport {
             hud_percent: self.hud_percent,
             ..self.camera.view
-        }
+        })
     }
     pub fn center_worm(&mut self) {
         self.camera
@@ -364,7 +379,7 @@ impl<
     pub fn set_pointer_locked(&mut self, locked: bool) {
         if self.pointer_locked() != locked {
             self.camera_controls.set_captured(locked);
-            self.inventory_pointer = None;
+            self.inventory.pointer = None;
             self.release_game_keys();
             self.camera_input(self.camera_controls.input(), 0, 0);
         }
@@ -385,7 +400,7 @@ impl<
         let (dx, dy) = self.camera_controls.take_motion();
         if self.pointer_locked() && (dx, dy) != (0, 0) {
             if let Some((x, y)) = self.locked_inventory_cursor() {
-                self.inventory_pointer =
+                self.inventory.pointer =
                     Some(self.limit_inventory_cursor((x.saturating_add(dx), y.saturating_add(dy))));
             } else if !self.weapon_panel_active() {
                 let zoom = self.viewport().zoom_256;
@@ -426,7 +441,7 @@ impl<
     pub fn ease_camera(&mut self, elapsed: std::time::Duration) -> bool {
         let turn = (self.playing_locally() && !self.reviewing_shot())
             .then(|| self.world().state().turn.current_turn_index);
-        let before = self.inventory_pointer;
+        let before = self.inventory.pointer;
         let changed = self.camera_controls.observe_turn(turn);
         if self.camera_controls.advance(elapsed) && self.pointer_locked() {
             self.flush_camera_motion();
@@ -434,7 +449,7 @@ impl<
             self.camera_input(self.camera_controls.input(), 0, 0);
         }
         self.camera.slew(elapsed, self.clock().playback_paused())
-            || before != self.inventory_pointer
+            || before != self.inventory.pointer
     }
 
     pub fn zoom(&mut self, zoom_direction: i32, screen_anchor: (i32, i32)) {
@@ -443,79 +458,44 @@ impl<
         self.camera.zoom(zoom_direction, screen_anchor);
         self.camera_history_exact = self.position == 0;
     }
-    /// Stable host storage format. Excludes transient camera and match state.
-    pub fn view_preferences(&self) -> [i32; 13] {
-        let (n, d) = self.clock().rate();
-        [
-            self.camera.view.hud as i32,
-            match self.worm_info {
-                WormInfo::Full => 0,
-                WormInfo::HealthAndName => 1,
-                WormInfo::Health => 2,
-                WormInfo::Hidden => 3,
-            },
-            self.worm_info_opaque as i32,
-            self.team_status_autohide as i32,
-            self.extra_info as i32,
-            self.inventory.map_or(-1, i32::from),
-            self.inventory_pinned as i32,
-            self.chat_overlay_visible as i32,
-            self.chat_locked as i32,
-            self.chat_rows[0],
-            self.chat_rows[1],
-            n as i32,
-            d as i32,
-        ]
+    /// Excludes transient camera and match state.
+    pub fn view_preferences(&self) -> ViewPreferences {
+        ViewPreferences {
+            hud_visible: self.camera.view.hud,
+            hud: self.hud,
+            inventory: self.inventory.visible,
+            inventory_pinned: self.inventory.pinned,
+            chat_visible: self.chat_panel.visible,
+            chat_locked: self.chat_panel.locked,
+            chat_rows: self.chat_panel.rows,
+            rate: self.clock().rate(),
+        }
     }
 
-    pub fn restore_view_preferences(&mut self, values: &[i32]) {
-        let Ok(v) = <[i32; 13]>::try_from(values) else {
-            return;
-        };
-        let mode = match v[1] {
-            0 => WormInfo::Full,
-            1 => WormInfo::HealthAndName,
-            2 => WormInfo::Health,
-            3 => WormInfo::Hidden,
-            _ => return,
-        };
-        self.camera.view.hud = v[0] == 1;
-        self.worm_info = mode;
-        self.worm_info_opaque = v[2] == 1;
-        self.team_status_autohide = v[3] == 1;
-        self.extra_info = v[4] == 1;
-        self.set_inventory_visible(match v[5] {
-            0 => Some(false),
-            1 => Some(true),
-            _ => None,
-        });
-        self.inventory_pinned = v[6] == 1;
-        self.set_chat_visible(v[7] == 1);
-        self.lock_chat(v[8] == 1);
-        self.chat_rows = [v[9].clamp(-6, 24), v[10].clamp(-6, 24)];
-        self.clock_mut().restore_rate((v[11] as u32, v[12] as u32));
+    pub fn restore_view_preferences(&mut self, prefs: ViewPreferences) {
+        self.camera.view.hud = prefs.hud_visible;
+        self.hud = prefs.hud;
+        self.set_inventory_visible(prefs.inventory);
+        self.inventory.pinned = prefs.inventory_pinned;
+        self.set_chat_visible(prefs.chat_visible);
+        self.lock_chat(prefs.chat_locked);
+        self.chat_panel.rows = prefs.chat_rows.map(|rows| rows.clamp(-6, 24));
+        self.clock_mut().restore_rate(prefs.rate);
     }
 
     pub fn toggle_hud(&mut self) {
         self.camera.view.hud ^= true;
     }
     pub fn toggle_chat(&mut self) {
-        self.set_chat_visible(!self.chat_overlay_visible);
+        self.set_chat_visible(!self.chat_panel.visible);
     }
 
     pub fn set_chat_visible(&mut self, visible: bool) {
-        self.chat_overlay_visible = visible;
-        if !visible {
-            self.chat_locked = false;
-            self.chat_ui.cancel();
-        }
+        self.chat_panel.set_visible(visible);
     }
 
     pub fn lock_chat(&mut self, locked: bool) {
-        self.chat_locked = locked;
-        if locked {
-            self.chat_overlay_visible = true;
-        }
+        self.chat_panel.lock(locked);
     }
 
     pub fn hud_feedback(&self) -> ow_themes::HudFeedback {
@@ -549,7 +529,7 @@ impl<
 
     /// Physical client coordinates. Reproject at draw time after resize or zoom.
     pub fn set_inventory_pointer(&mut self, pointer: Option<(i32, i32)>) {
-        self.inventory_pointer = pointer;
+        self.inventory.pointer = pointer;
     }
 
     fn hud_point(&self, (x, y): (i32, i32)) -> (i32, i32) {
@@ -565,16 +545,13 @@ impl<
     }
 
     pub fn resize_chat(&mut self, row_delta: i32) {
-        if self.chat_overlay_visible {
-            let max = ((self.chat_units() - 150) / 16).clamp(0, 24);
-            let rows = &mut self.chat_rows[usize::from(self.chat_locked)];
-            *rows = (*rows).min(max).saturating_add(row_delta).clamp(-6, max);
+        if self.chat_panel.visible {
+            self.chat_panel.resize(self.chat_units(), row_delta);
         }
     }
 
     pub fn chat_height(&self, height: i32) -> Option<i32> {
-        (self.chat_overlay_visible && self.camera.view.hud)
-            .then(|| self.visible_chat_height(height))
+        (self.chat_panel.visible && self.camera.view.hud).then(|| self.visible_chat_height(height))
     }
 
     /// Chat currently covering the game view, including its closing animation.
@@ -582,16 +559,16 @@ impl<
         let progress = self
             .hud_feedback()
             .chat_progress
-            .unwrap_or(if self.chat_overlay_visible {
-                u16::MAX
-            } else {
-                0
-            });
+            .unwrap_or(if self.chat_panel.visible { u16::MAX } else { 0 });
+        self.chat_height_at(height, progress)
+    }
+
+    fn chat_height_at(&self, height: i32, progress: u16) -> i32 {
         if !self.camera.view.hud || progress == 0 {
             return 0;
         }
         let units = self.chat_units();
-        let edge = ow_themes::chat_height(units, self.chat_rows[usize::from(self.chat_locked)]);
+        let edge = ow_themes::chat_height(units, self.chat_panel.adjustment());
         let visible = edge - (edge * i32::from(u16::MAX - progress) / 65535);
         (i64::from(visible) * i64::from(height) / i64::from(units)) as i32
     }
@@ -611,47 +588,36 @@ impl<
     }
 
     pub fn set_connection(&mut self, slot: usize, status: Option<ow_scene::ConnectionStatus>) {
-        self.chat_ui.set_connection(slot, status);
+        self.chat_panel.ui.set_connection(slot, status);
     }
     pub fn chat_ui(&mut self) -> Option<&mut chat::ChatUi> {
-        (self.chat_overlay_visible && self.camera.view.hud).then_some(&mut self.chat_ui)
+        (self.chat_panel.visible && self.camera.view.hud).then_some(&mut self.chat_panel.ui)
     }
 
     pub fn cycle_worm_info(&mut self) {
-        self.worm_info = match self.worm_info {
-            WormInfo::Full => WormInfo::HealthAndName,
-            WormInfo::HealthAndName => WormInfo::Health,
-            WormInfo::Health => WormInfo::Hidden,
-            WormInfo::Hidden => WormInfo::Full,
-        };
+        self.hud.cycle_worm_info();
     }
 
     pub fn toggle_worm_info_opacity(&mut self) {
-        self.worm_info_opaque = !self.worm_info_opaque;
+        self.hud.worm_info_opaque = !self.hud.worm_info_opaque;
     }
 
     pub fn toggle_team_status_autohide(&mut self) {
-        self.team_status_autohide = !self.team_status_autohide;
+        self.hud.team_status_autohide = !self.hud.team_status_autohide;
     }
 
     pub fn toggle_extra_info(&mut self) {
         if !self.playing_locally() {
-            self.extra_info = !self.extra_info;
+            self.hud.extra_info = !self.hud.extra_info;
         }
     }
 
     pub fn set_worm_info(&mut self, mode: WormInfo) {
-        self.worm_info = mode;
+        self.hud.worm_info = mode;
     }
 
     pub fn set_inventory_visible(&mut self, visible: Option<bool>) {
-        if self.inventory != visible {
-            self.inventory_pointer = None;
-        }
-        if visible != Some(true) {
-            self.stock_alliance = None;
-        }
-        self.inventory = visible;
+        self.inventory.set_visible(visible);
     }
 
     pub fn toggle_inventory(&mut self) {
@@ -660,48 +626,26 @@ impl<
 
     /// Keep drawing the panel without keeping its input mode active.
     pub fn toggle_inventory_pin(&mut self) {
-        self.inventory_pinned = !self.inventory_pinned;
-        self.set_inventory_visible(Some(false));
+        self.inventory.toggle_pin();
     }
 
     fn inventory_visible(&self) -> bool {
-        self.inventory_pinned || (self.inventory_requested() && !self.reviewing_shot())
+        self.inventory.pinned || (self.inventory_requested() && !self.reviewing_shot())
     }
 
     fn inventory_requested(&self) -> bool {
-        self.inventory.unwrap_or_else(|| {
+        self.inventory.visible.unwrap_or_else(|| {
             self.graphics
                 .as_ref()
                 .is_some_and(GraphicsPack::show_inventory_by_default)
         })
     }
 
-    /// The same visibility rules apply before exporting poses to an external pack.
-    pub fn visible_scene(&self) -> Scene<'_> {
-        let mut scene = Scene::from_world(self.world());
-        self.display_history.prepare(&mut scene);
-        scene.hud_bindings = self.hud_bindings.as_ref();
-        if let Some(language) = &self.language {
-            scene.set_language(language);
-        }
-        scene.worm_info = self.worm_info;
-        scene.worm_info_opaque = self.worm_info_opaque;
-        scene.team_status_autohide = self.team_status_autohide;
-        scene.apply_display(self.world(), self.display_options());
-        scene.hud.chat_age = self.chat.age(self.position, None);
-        if self.chat_overlay_visible {
-            scene.chat_overlay_visible = true;
-            scene.chat_rows_adjustment = self.chat_rows[usize::from(self.chat_locked)];
-            self.chat_ui.populate(&mut scene, &self.chat);
-        }
-        scene
-    }
-
     fn display_options(&self) -> ow_scene::DisplayOptions {
         ow_scene::DisplayOptions {
             mode: self.display_mode(),
             review_exit: self.live.as_ref().and_then(|g| g.review_exit),
-            extra: self.extra_info,
+            extra: self.hud.extra_info,
             ..self.display
         }
     }
@@ -731,7 +675,7 @@ impl<
     pub fn set_ui_time(&mut self, millis: u64) {
         self.ui_ms = millis;
         self.chat.ui_ms = millis;
-        self.chat_ui.now_ms = millis;
+        self.chat_panel.ui.now_ms = millis;
     }
 
     pub fn step(&mut self) -> Result<ReplayAdvanceResult, PlaybackError> {
@@ -770,7 +714,7 @@ impl<
         let local_turn = self
             .playing_locally()
             .then(|| self.world().state().turn.current_turn_index);
-        let chat_ui = &self.chat_ui;
+        let chat_ui = &self.chat_panel.ui;
         let result = if let Some(game) = &mut self.live {
             game.step(
                 &mut self.events,
@@ -853,25 +797,12 @@ impl<
                 },
             );
         }
-        let frame = world.frame().0;
-        self.effects.retain(|fx| {
-            frame.wrapping_sub(fx.frame)
-                < match fx.kind {
-                    ow_scene::EffectKind::Ember => 142,
-                    ow_scene::EffectKind::Smoke if fx.puff_count.is_some() => 126,
-                    ow_scene::EffectKind::Debris if fx.chip.is_some() => 100,
-                    ow_scene::EffectKind::Smoke => 67,
-                    ow_scene::EffectKind::Trail => 75,
-                    _ => 55,
-                }
-        });
-        let first = self.effects.len();
-        self.effects.extend(
-            self.events
-                .iter()
-                .filter_map(|event| VisualEffect::from_event(event, frame)),
+        update_visuals(
+            world,
+            &self.events,
+            &mut self.effects,
+            &mut self.display_history,
         );
-        self.display_history.update(world, &self.effects[first..]);
         self.finish_shot_replay();
         if self.live.is_none() {
             self.remember_position();

@@ -129,8 +129,9 @@ pub(crate) trait Font {
 
 /// Keep the chat's transition and notification side stable between draws.
 /// Restoring a snapshot starts at the requested position.
-#[derive(Default)]
-pub(crate) struct ChatMotion {
+#[derive(Default, Clone, Copy)]
+pub struct ChatMotion {
+    travel_ms: u64,
     start: Option<u64>,
     origin: u16,
     opening: bool,
@@ -140,8 +141,15 @@ pub(crate) struct ChatMotion {
 
 impl ChatMotion {
     pub fn update(&mut self, scene: &Scene<'_>, travel_ms: u64) {
-        let now = scene.hud.animation_millis;
-        let open = scene.chat_overlay_visible;
+        self.travel_ms = travel_ms;
+        self.advance(scene.hud.animation_millis, scene.chat_overlay_visible);
+        if self.opening || !matches!(scene.hud.chat_age, Some(0..160)) {
+            self.phone_right = None;
+        }
+    }
+
+    fn advance(&mut self, now: u64, open: bool) {
+        let travel_ms = self.travel_ms;
         let target = if open { u16::MAX } else { 0 };
         if self.start.is_none_or(|t| now < t) || travel_ms == 0 {
             self.start = Some(now);
@@ -162,12 +170,14 @@ impl ChatMotion {
             };
         }
         self.opening = open;
-        if self.opening || !matches!(scene.hud.chat_age, Some(0..160)) {
-            self.phone_right = None;
-        }
+    }
+    pub fn progress_at(mut self, now: u64, open: bool) -> u16 {
+        self.advance(now, open);
+        self.position
     }
     pub fn feedback(&self, feedback: &mut crate::HudFeedback) {
         feedback.chat_progress = Some(self.position);
+        feedback.chat_motion = Some(*self);
         feedback.repaint |= self.position != if self.opening { u16::MAX } else { 0 };
     }
     pub fn top(&self, height: i32) -> Option<i32> {

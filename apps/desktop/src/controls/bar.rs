@@ -43,8 +43,8 @@ impl Popup {
         (right - width, right)
     }
 
-    pub fn settings(lang: &ow_scene::Language, smooth: bool, chat: bool) -> Self {
-        let items = [
+    pub fn settings(lang: &ow_scene::Language, smooth: bool, ms: u16, chat: bool) -> Self {
+        let mut items: Vec<_> = [
             (Open, "toolbar.open"),
             (Mapshot, "toolbar.mapshot"),
             (Info, "toolbar.info"),
@@ -74,6 +74,25 @@ impl Popup {
         .into_iter()
         .map(|(a, k)| (a, lang.text(k).to_owned()))
         .collect();
+        items.push((
+            Extrapolation,
+            format!("{}   {ms} ms  \u{203a}", lang.text("toolbar.extrapolation")),
+        ));
+        Self {
+            items,
+            first: 0,
+            anchor: Settings,
+        }
+    }
+    pub fn extrapolation(current: u16) -> Self {
+        let mut items: Vec<_> = (0..=ow_viewer::MAX_EXTRAPOLATION_MS)
+            .step_by(10)
+            .map(|ms| {
+                let mark = if ms == current { "\u{2713}  " } else { "" };
+                (SetExtrapolation(ms), format!("{mark}{ms} ms"))
+            })
+            .collect();
+        items.insert(0, (ExtrapolationSlider(current), format!("{current} ms")));
         Self {
             items,
             first: 0,
@@ -105,8 +124,27 @@ impl Popup {
         }
         Some(self.start(t) + ((y - start) / ROW) as usize)
     }
+    fn track(&self, w: i32) -> (i32, i32) {
+        let (left, right) = self.bounds(w);
+        (left + 12, (right - left - 74).max(1))
+    }
+    pub fn slider_ms(&self, w: i32, x: i32) -> u16 {
+        let (start, width) = self.track(w);
+        (((x - start).clamp(0, width) * i32::from(ow_viewer::MAX_EXTRAPOLATION_MS) + width / 2)
+            / width) as u16
+    }
     pub fn hit(&self, w: i32, t: i32, x: i32, y: i32) -> Option<Action> {
-        Some(self.items[self.hit_index(w, t, x, y)?].0)
+        let action = self.items[self.hit_index(w, t, x, y)?].0;
+        if let ExtrapolationSlider(current) = action {
+            let (start, width) = self.track(w);
+            let ms = if x > start + width + 5 {
+                current
+            } else {
+                self.slider_ms(w, x)
+            };
+            return Some(ExtrapolationSlider(ms));
+        }
+        Some(action)
     }
     pub(super) fn draw(&self, dc: HDC, w: i32, t: i32, (x, y): (i32, i32)) {
         let (left, right) = self.bounds(w);
@@ -125,12 +163,21 @@ impl Popup {
             CONTROL_SURFACE_COLOR,
         );
         let first = self.start(t);
-        for (i, (_, caption)) in self.items.iter().enumerate().skip(first).take(self.rows(t)) {
+        for (i, (action, caption)) in self.items.iter().enumerate().skip(first).take(self.rows(t)) {
             let row = top + (i - first) as i32 * ROW;
             if hover == Some(i) {
                 rounded(dc, left + 5, row, width - 10, ROW, 6, 0x293e5d);
             }
-            label(dc, left + 8, row - 1, width - 16, caption, PAPER);
+            if let ExtrapolationSlider(ms) = action {
+                let (start, len) = self.track(w);
+                let at = len * i32::from(*ms) / i32::from(ow_viewer::MAX_EXTRAPOLATION_MS);
+                rect(dc, start, row + 14, len, 2, DIM);
+                rect(dc, start, row + 14, at, 2, PAPER);
+                rounded(dc, start + at - 4, row + 9, 8, 12, 4, PAPER);
+                label(dc, right - 60, row - 1, 54, caption, PAPER);
+            } else {
+                label(dc, left + 8, row - 1, width - 16, caption, PAPER);
+            }
         }
         let count = self.items.len() as i32;
         if self.rows(t) < self.items.len() {
@@ -785,6 +832,21 @@ mod tests {
         assert_eq!(turn_time(17366), "5:47");
         assert_eq!(turn_time(1552), "0:31");
         assert_eq!(turn_time(30000), "10:00");
+    }
+    #[test]
+    fn extrapolation_slider_covers_each_millisecond() {
+        let popup = Popup::extrapolation(35);
+        let (start, width) = popup.track(800);
+        for ms in 0..=ow_viewer::MAX_EXTRAPOLATION_MS {
+            let x = start + width * i32::from(ms) / i32::from(ow_viewer::MAX_EXTRAPOLATION_MS);
+            assert_eq!(popup.slider_ms(800, x), ms);
+        }
+        assert_eq!(popup.slider_ms(800, start - 10), 0);
+        assert_eq!(popup.slider_ms(800, start + width + 10), 50);
+        assert_eq!(
+            popup.hit(800, 600, start + width * 35 / 50, 440),
+            Some(ExtrapolationSlider(35))
+        );
     }
     #[test]
     fn layout_and_input_agree() {

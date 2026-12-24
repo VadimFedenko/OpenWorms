@@ -87,6 +87,7 @@ async function load(file) {
     input?.releaseAll();
     viewer?.free();
     display.attach(next);
+    next.set_extrapolation_ms(Number(byId("extrapolation").value));
     viewer = next;
     input?.afterLoad();
     syncFocus();
@@ -120,6 +121,13 @@ const display = displaySettings(canvas.parentElement, (width, height) => {
   }
   image = null;
 }, () => { dirty = true; });
+byId('extrapolation').oninput = e => {
+  const ms = Number(e.target.value);
+  viewer?.set_extrapolation_ms(ms);
+  byId('extrapolationValue').textContent = ms + ' ms';
+  programs?.invalidate();
+  dirty = true;
+};
 byId('hudVisible').onchange = e => {
   if (viewer && e.target.checked !== viewer.hud_visible())
     command(v => v.dispatch_action('hud', 0, true, 0, false));

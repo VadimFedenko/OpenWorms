@@ -29,6 +29,232 @@ fn step(v: &mut OwnedViewer, n: usize) {
 }
 
 #[test]
+fn export_and_render_share_hud_settings() {
+    fn check(scene: &ow_scene::Scene<'_>) {
+        assert_eq!(scene.worm_info, ow_scene::WormInfo::HealthAndName);
+        assert!(!scene.worm_info_opaque);
+        assert!(scene.team_status_autohide);
+        assert!(!scene.extra_info);
+        assert!(scene.chat_overlay_visible);
+        assert_eq!(scene.chat_rows_adjustment, -2);
+    }
+
+    struct Probe;
+    impl ow_themes::GraphicsPack for Probe {
+        fn name(&self) -> &str {
+            "probe"
+        }
+        fn reset(&mut self) {}
+        fn draw(
+            &mut self,
+            scene: &ow_scene::Scene<'_>,
+            _: ow_themes::Viewport,
+            pixels: &mut [u32],
+        ) {
+            check(scene);
+            pixels[0] = scene.frame;
+        }
+    }
+
+    use ow_bindings::Command::*;
+    let mut v = demo(100);
+    v.install(Probe);
+    for command in [
+        WormInfo,
+        WormInfoOpacity,
+        TeamStatusAutohide,
+        ExtraInfo,
+        ChatLock,
+        ChatShrink,
+        ChatShrink,
+    ] {
+        v.dispatch_command(command, 0, 0, false);
+    }
+    check(&v.visible_scene());
+    let frame = v.visible_scene().frame;
+    assert_eq!(v.draw(640, 360)[0], frame);
+}
+
+#[test]
+fn view_preferences_restore_without_seeking() {
+    let mut v = demo(100);
+    v.cycle_worm_info();
+    v.toggle_inventory_pin();
+    v.lock_chat(true);
+    v.clock_mut().faster();
+    let prefs = v.view_preferences();
+    v.toggle_hud();
+    v.toggle_inventory_pin();
+    v.set_chat_visible(false);
+    v.clock_mut().slower();
+    step(&mut v, 1);
+    v.restore_view_preferences(prefs);
+    assert_eq!(v.view_preferences(), prefs);
+    assert_eq!(v.position(), 101);
+}
+
+#[test]
+fn shared_commands_chain_seeks_and_switch_modes() {
+    use ow_bindings::Command::*;
+    use ow_viewer::{CommandEffect, SeekTarget};
+    let mut v = demo(100);
+    assert_eq!(
+        v.dispatch_command(Forward, 0, 20, false),
+        CommandEffect::Transport
+    );
+    v.dispatch_command(FrameBack, 0, 20, false);
+    assert_eq!(v.target(), Some(SeekTarget::Position(119)));
+    assert!(v.clock().playback_paused());
+    v.dispatch_command(ReplayEnd, 0, 0, false);
+    assert_eq!(v.target(), Some(SeekTarget::End));
+    v.cancel_seek();
+    assert_eq!(
+        v.dispatch_command(TakeOver, 0, 0, false),
+        CommandEffect::ModeSwitch
+    );
+    assert!(v.playing_locally());
+    v.dispatch_command(TakeOver, 0, 0, false);
+    assert!(!v.playing_locally());
+    assert_eq!(
+        v.dispatch_command(SpeedFast, 1, 0, false),
+        CommandEffect::Speed
+    );
+    assert!(!v.clock().playback_paused());
+}
+
+#[test]
+fn seek_origin_tracks_only_finite_targets() {
+    use ow_viewer::{Progress, SeekTarget};
+    let mut v = demo(100);
+    v.request_seek(120);
+    assert_eq!(v.seek_origin(), 120);
+    let id = v.request_end();
+    assert_eq!(v.target(), Some(SeekTarget::End));
+    assert_eq!(
+        v.update(Duration::ZERO, 1, false, |_| true),
+        Progress::Seeking(id)
+    );
+    assert_eq!(v.seek_origin(), v.position());
+    v.request_seek(90);
+    assert_eq!(v.seek_origin(), 90);
+    v.cancel_seek();
+    assert_eq!(v.seek_origin(), v.position());
+    v.request_end();
+    assert_eq!(
+        v.update(Duration::ZERO, 2000, false, |_| true),
+        Progress::Ended
+    );
+    assert_eq!(v.target(), None);
+    assert_eq!(v.position(), 1600);
+}
+
+#[test]
+fn prediction_follows_live_input_without_consuming_it() {
+    let mut v = demo(100);
+    assert_eq!(v.extrapolation_ms(), 0);
+    v.set_extrapolation_ms(40);
+    let at = v.world().frame().0;
+    v.prepare_prediction();
+    assert_eq!(v.visible_scene().frame, at);
+    assert!(v.take_over());
+    let original = v.world().checksum().unwrap();
+    v.prepare_prediction();
+    let positions = |scene: ow_scene::Scene<'_>| {
+        scene
+            .objects
+            .iter()
+            .map(|o| {
+                (
+                    o.position,
+                    o.sprite.map(|s| (s.sprite_code, s.phase, s.position)),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let idle = positions(v.visible_scene());
+    v.game_key(GameKey::Right, true);
+    v.prepare_prediction();
+    assert_eq!(v.visible_scene().frame, at + 2);
+    assert_eq!(v.world().checksum().unwrap(), original);
+    let predicted = positions(v.visible_scene());
+    assert_ne!(predicted, idle);
+    step(&mut v, 1);
+    v.prepare_prediction();
+    assert_eq!(v.visible_scene().frame, at + 3);
+    let next = positions(v.visible_scene());
+    step(&mut v, 1);
+    assert_eq!(positions(ow_scene::Scene::from_world(v.world())), predicted);
+    step(&mut v, 1);
+    assert_eq!(positions(ow_scene::Scene::from_world(v.world())), next);
+    v.clock_mut().pause(true);
+    v.prepare_prediction();
+    assert_eq!(v.visible_scene().frame, at + 3);
+    v.clock_mut().pause(false);
+    v.set_extrapolation_ms(20);
+    v.prepare_prediction();
+    assert_eq!(v.visible_scene().frame, at + 4);
+    v.set_extrapolation_ms(0);
+    assert_eq!(v.visible_scene().frame, at + 3);
+}
+
+#[test]
+fn predicted_render_tracks_fraction_across_tick_boundaries() {
+    struct Probe;
+    impl ow_themes::GraphicsPack for Probe {
+        fn name(&self) -> &str {
+            "probe"
+        }
+        fn interpolates(&self) -> bool {
+            true
+        }
+        fn reset(&mut self) {}
+        fn draw(
+            &mut self,
+            scene: &ow_scene::Scene<'_>,
+            _: ow_themes::Viewport,
+            pixels: &mut [u32],
+        ) {
+            pixels[0] = scene.frame;
+            pixels[1] = scene.lag;
+        }
+    }
+    let mut v = demo(100);
+    v.install(Probe);
+    assert!(v.take_over());
+    v.game_key(GameKey::Right, true);
+    v.draw_interpolated(640, 360, 65536);
+    v.step_for_display().unwrap();
+    let at = v.world().frame().0;
+    let check = |v: &mut OwnedViewer, ms, phase, frame, lag| {
+        v.set_extrapolation_ms(ms);
+        assert_eq!(v.extrapolation_ms(), ms);
+        assert_eq!(
+            &v.draw_interpolated(640, 360, phase)[..2],
+            &[at + frame, lag]
+        );
+    };
+    check(&mut v, 0, 0, 0, 65536);
+    check(&mut v, 1, 0, 0, 62259);
+    check(&mut v, 0, 32768, 0, 32768);
+    check(&mut v, 1, 32768, 0, 29491);
+    check(&mut v, 10, 32768, 0, 0);
+    check(&mut v, 10, 32769, 1, 65535);
+    check(&mut v, 35, 0, 1, 16384);
+    check(&mut v, 35, 16384, 1, 0);
+    check(&mut v, 35, 32768, 2, 49152);
+    check(&mut v, 35, 65535, 2, 16385);
+    assert_eq!(v.world().frame().0, at);
+    v.step_for_display().unwrap();
+    check(&mut v, 35, 0, 2, 16384);
+    check(&mut v, 50, 32768, 3, 0);
+    check(&mut v, 50, 65535, 4, 32769);
+    check(&mut v, 50, 65536, 4, 0);
+    check(&mut v, 0, 0, 1, 65536);
+    v.set_extrapolation_ms(200);
+    assert_eq!(v.extrapolation_ms(), 50);
+}
+
+#[test]
 fn branch_moves_and_fires_without_advancing_the_recording() {
     let mut v = demo(100);
     let at = v.world().frame();
@@ -1008,6 +1234,16 @@ fn translucent_tags_and_chat_transitions_leave_the_world_unchanged() {
     };
     assert_eq!(paint(&mut viewer, 100), 0);
     assert_eq!(viewer.visible_chat_height(600), 0);
+    viewer.camera_input(
+        ow_viewer::CameraInput {
+            dragging: true,
+            ..Default::default()
+        },
+        0,
+        -10000,
+    );
+    viewer.ease_camera(Duration::from_secs(2));
+    let roof = viewer.viewport().world(400, 0);
     viewer.toggle_worm_info_opacity();
     viewer.toggle_chat();
     assert_eq!(paint(&mut viewer, 101), 0);
@@ -1015,10 +1251,18 @@ fn translucent_tags_and_chat_transitions_leave_the_world_unchanged() {
     assert!((1..u16::MAX).contains(&halfway));
     let partial_height = viewer.visible_chat_height(600);
     assert!(partial_height > 0);
+    // At fractional zoom the camera rounds to whole world pixels.
+    let check_roof = |v: &OwnedViewer, y| {
+        let edge = v.viewport().world(400, y);
+        assert_eq!(edge.0, roof.0);
+        assert!(edge.1.abs_diff(roof.1) <= 1, "{edge:?} vs {roof:?}");
+    };
+    check_roof(&viewer, partial_height);
     assert_eq!(paint(&mut viewer, 181), halfway);
     assert_eq!(paint(&mut viewer, 261), u16::MAX);
     let full_height = viewer.visible_chat_height(600);
     assert!(full_height > partial_height);
+    check_roof(&viewer, full_height);
     viewer.chat_ui().unwrap().input('/');
     let footer = |v: &mut OwnedViewer, ms| {
         v.set_ui_time(ms);
@@ -1026,11 +1270,16 @@ fn translucent_tags_and_chat_transitions_leave_the_world_unchanged() {
     };
     let with_cursor = footer(&mut viewer, 262);
     assert_ne!(with_cursor, footer(&mut viewer, 762));
+    viewer.resize_chat(2);
+    paint(&mut viewer, 780);
+    assert!(viewer.visible_chat_height(600) > full_height);
+    check_roof(&viewer, viewer.visible_chat_height(600));
     viewer.toggle_chat();
     paint(&mut viewer, 800);
     assert!(viewer.visible_chat_height(600) > 0);
     assert!(viewer.chat_height(600).is_none());
     assert_eq!(paint(&mut viewer, 970), 0);
+    assert_eq!(viewer.viewport().world(400, 0), roof);
     assert_eq!(viewer.visible_chat_height(600), 0);
     assert_eq!(viewer.world().checksum().unwrap(), initial);
 }
@@ -1432,6 +1681,11 @@ fn timeline_scan_matches_linear_play_and_survives_rewinds_and_local_play() {
     assert_eq!(viewer.timeline().turns, *turns);
     let mut early = demo(100);
     early.skip_turn();
+    assert!(matches!(
+        early.target(),
+        Some(ow_viewer::SeekTarget::NextTurn(_))
+    ));
+    assert_eq!(early.seek_origin(), 100);
     early.update(Duration::ZERO, 1000, false, |_| true);
     assert_eq!(early.position(), 651);
 }

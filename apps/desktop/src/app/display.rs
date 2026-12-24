@@ -105,7 +105,10 @@ impl Session {
                     .scrub(self.mouse.0, w, self.timeline_steps),
             )
         } else {
-            self.playback.target()
+            self.playback.target().map(|target| match target {
+                ow_viewer::SeekTarget::Position(step) => step,
+                _ => self.timeline_steps,
+            })
         };
         let stats = self.playback.stats();
 
@@ -209,7 +212,8 @@ impl Session {
             && !self.playback.clock().playback_paused()
             && preview_replay_frame.is_none()
         {
-            self.playback.clock().fraction()
+            // 65536 is reserved for drawing without interpolation.
+            self.playback.clock().fraction().min(65535)
         } else {
             65536
         };

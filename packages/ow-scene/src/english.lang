@@ -38,6 +38,7 @@ end.round=Round over
 end.match=Match over
 toolbar.take_over=PLAY
 toolbar.settings=Settings
+toolbar.extrapolation=Extrapolation
 toolbar.controls=Keyboard controls
 toolbar.previous_turn=Previous turn
 toolbar.next_turn=Next turn
